@@ -288,16 +288,18 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
       if (message.tool_calls && message.tool_calls.length > 0) {
         toolResultMessages.push(message as typeof chatMessages[0]);
         const toolResults = await Promise.all(
-          message.tool_calls.map(async (tc) => {
-            const args = JSON.parse(tc.function.arguments) as Record<string, unknown>;
-            const result = await executeTool(tc.function.name, args);
-            res.write(`data: ${JSON.stringify({ toolCall: tc.function.name, result })}\n\n`);
-            return {
-              role: "tool" as const,
-              tool_call_id: tc.id,
-              content: result,
-            };
-          })
+          message.tool_calls
+            .filter((tc): tc is typeof tc & { type: "function"; function: { name: string; arguments: string } } => tc.type === "function")
+            .map(async (tc) => {
+              const args = JSON.parse(tc.function.arguments) as Record<string, unknown>;
+              const result = await executeTool(tc.function.name, args);
+              res.write(`data: ${JSON.stringify({ toolCall: tc.function.name, result })}\n\n`);
+              return {
+                role: "tool" as const,
+                tool_call_id: tc.id,
+                content: result,
+              };
+            })
         );
         toolResultMessages.push(...toolResults);
       } else {
@@ -306,7 +308,7 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
         continueLoop = false;
       }
 
-      if (choice.finish_reason === "stop" || choice.finish_reason === "end_turn") {
+      if (choice.finish_reason === "stop" || (choice.finish_reason as string) === "end_turn") {
         continueLoop = false;
       }
     }

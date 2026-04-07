@@ -99,12 +99,12 @@ export function Sidebar() {
                   {!collapsed && (
                     <span className="flex-1 text-sm">{item.label}</span>
                   )}
-                  {!collapsed && item.badge > 0 && (
+                  {!collapsed && item.badge != null && item.badge > 0 && (
                     <span className="bg-destructive text-destructive-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
                       {item.badge}
                     </span>
                   )}
-                  {collapsed && item.badge > 0 && (
+                  {collapsed && item.badge != null && item.badge > 0 && (
                     <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-destructive" />
                   )}
                 </div>
