@@ -1,18 +1,15 @@
 import { Router, Request, Response } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { db } from "@workspace/db";
-import { projects, tasks, users, teams, notifications } from "@workspace/db";
+import { projectsTable as projects, tasksTable as tasks, usersTable as users, teamsTable as teams } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { z } from "zod/v4";
 
 export const assistantRouter = Router();
 
-const MessageSchema = z.object({
-  messages: z.array(z.object({
-    role: z.enum(["user", "assistant"]),
-    content: z.string(),
-  })),
-});
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
 
 const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
   {
@@ -247,8 +244,8 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
 }
 
 assistantRouter.post("/", async (req: Request, res: Response) => {
-  const parsed = MessageSchema.safeParse(req.body);
-  if (!parsed.success) {
+  const { messages } = req.body as { messages?: ChatMessage[] };
+  if (!Array.isArray(messages)) {
     res.status(400).json({ error: "Invalid request" });
     return;
   }
@@ -268,7 +265,7 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
 
   const chatMessages: Parameters<typeof openai.chat.completions.create>[0]["messages"] = [
     { role: "system", content: systemPrompt },
-    ...parsed.data.messages,
+    ...messages,
   ];
 
   try {

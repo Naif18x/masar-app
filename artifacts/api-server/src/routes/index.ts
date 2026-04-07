@@ -7,6 +7,7 @@ import tasksRouter from "./tasks";
 import notificationsRouter from "./notifications";
 import commentsRouter from "./comments";
 import dashboardRouter from "./dashboard";
+import { assistantRouter } from "./assistant";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(tasksRouter);
 router.use(notificationsRouter);
 router.use(commentsRouter);
 router.use(dashboardRouter);
+router.use("/assistant", assistantRouter);
 
 export default router;

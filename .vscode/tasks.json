@@ -1,0 +1,52 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "MASAR: تشغيل خادم API",
+      "type": "shell",
+      "command": "pnpm --filter @workspace/api-server run dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "tab": "API Server"
+      }
+    },
+    {
+      "label": "MASAR: تشغيل الواجهة",
+      "type": "shell",
+      "command": "pnpm --filter @workspace/masar run dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "tab": "Frontend"
+      }
+    },
+    {
+      "label": "MASAR: تشغيل كل شيء",
+      "dependsOn": ["MASAR: تشغيل خادم API", "MASAR: تشغيل الواجهة"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "MASAR: تثبيت المكتبات",
+      "type": "shell",
+      "command": "pnpm install",
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      }
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import { Tasks } from "@/pages/tasks";
 import { Teams } from "@/pages/teams";
 import { Users } from "@/pages/users";
 import { Notifications } from "@/pages/notifications";
+import { ChatWidget } from "@/components/assistant/chat-widget";
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ function App() {
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <Router />
         </WouterRouter>
+        <ChatWidget />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
