@@ -31,4 +31,4 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-SUPABASE_DATABASE_URL = "postgresql://postgres:sfnmrth%2B12c@db.wqkhuievkkrpfxppcfre.supabase.co:5432/postgres"
+SUPABASE_DATABASE_URL = "postgresql://postgres.wqkhuievkkrpfxppcfre:sfnmrth%2B12c@aws-1-ap-south-1.pooler.supabase.com:5432/postgres"
