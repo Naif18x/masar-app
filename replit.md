@@ -2,7 +2,7 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+pnpm workspace monorepo using TypeScript. Contains MASAR — an intelligent Project and Team Management System.
 
 ## Stack
 
@@ -15,6 +15,26 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
+- **Frontend**: React + Vite + shadcn/ui + Tailwind + Recharts + Wouter
+
+## Application: MASAR
+
+A full-stack Project and Team Management System with:
+- Dashboard with real-time statistics, charts, and activity feed
+- Project management (create, edit, track progress)
+- Task management (assign, filter by status/priority)
+- Team management with member assignments
+- User management with role control (manager/member)
+- Notifications center with read/unread tracking
+
+## DB Schema Tables
+
+- `users` — Team members with roles (manager/member)
+- `teams` — Organizational teams
+- `projects` — Projects with status, priority, progress
+- `tasks` — Tasks assigned to users/projects
+- `notifications` — User notifications
+- `comments` — Task comments
 
 ## Key Commands
 
