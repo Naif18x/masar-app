@@ -7,13 +7,17 @@ export interface AuthUser {
   email: string;
   role: "manager" | "member";
   companyId?: number | null;
+  customRoleId?: number | null;
   teamId?: number | null;
   avatarUrl?: string | null;
+  permissions?: string[];
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  permissions: string[];
+  hasPermission: (p: string) => boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, username: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -90,8 +94,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const permissions = user?.permissions ?? [];
+
+  const hasPermission = (p: string) => {
+    if (!user) return false;
+    if (user.role === "manager") return true;
+    return permissions.includes(p);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updatePassword, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, permissions, hasPermission, login, register, logout, updateProfile, updatePassword, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

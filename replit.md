@@ -23,12 +23,15 @@ A full-stack Project and Team Management System with:
 - Dashboard with real-time statistics, charts, and activity feed
 - Project management (create, edit, track progress)
 - Task management (assign, filter by status/priority)
-- Team management with member assignments
-- User management with role control (manager/member)
+- Team management with member assignments (create/delete gated by manage_teams permission)
+- User management with role control (manager/member) + custom roles with granular permissions
+- **Roles & Permissions system**: managers can create custom roles (Roles tab in Users page) with permissions: manage_teams, manage_users, create_projects, delete_projects, create_tasks, delete_tasks, manage_roles, manage_company, view_analytics
+- Custom roles assignable to individual users via Shield icon on user card
+- `useAuth().hasPermission(perm)` checks role; managers always have all permissions
 - Notifications center with read/unread tracking
 - Full authentication: login, register (with unique username), session-based
 - Profile customization: name, @username, email, avatar upload, password change
-- Company/Organization system: users belong to a company, company owners invite others
+- Company/Organization system: two sections — "Companies I Own" (with invite) + "Companies I Belong To" (read-only)
 - Invitations system: send by email or @username, accept/decline, badge in sidebar
 - New users start without a company until they accept an invitation
 
@@ -42,16 +45,17 @@ A full-stack Project and Team Management System with:
 
 ## DB Schema Tables
 
-- `users` — Team members; columns: `username` (unique), `company_id`, `avatar_url`
-- `companies` — Company/organization records
+- `users` — Team members; columns: `username` (unique), `company_id`, `custom_role_id` (FK→roles), `avatar_url`
+- `companies` — Company/organization records; `owner_id` FK to users
 - `invitations` — Sent invites with status (pending/accepted/declined)
+- `roles` — Custom roles per company; `permissions` stored as comma-separated string
 - `teams` — Organizational teams
 - `projects` — Projects with status, priority, progress
 - `tasks` — Tasks assigned to users/projects
 - `notifications` — User notifications
 - `comments` — Task comments
 
-Note: `companies` and `invitations` tables were created via raw SQL (not drizzle push).
+Note: `companies`, `invitations`, and `roles` tables were created via raw SQL (not drizzle push). The `custom_role_id` column on users was also added via raw SQL.
 
 ## Key Commands
 

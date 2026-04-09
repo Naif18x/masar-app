@@ -11,10 +11,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Users, Trash2 } from "lucide-react";
+import { Plus, Users, Trash2, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useLanguage } from "@/contexts/language-context";
+import { useAuth } from "@/contexts/auth-context";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const teamSchema = z.object({
   name: z.string().min(1),
@@ -25,6 +27,8 @@ type TeamForm = z.infer<typeof teamSchema>;
 
 export function Teams() {
   const { t } = useLanguage();
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("manage_teams");
   const [open, setOpen] = useState(false);
   const { data: teams, isLoading } = useListTeams();
   const { data: users } = useListUsers();
@@ -54,6 +58,7 @@ export function Teams() {
   };
 
   const handleDelete = (id: number) => {
+    if (!canManage) return;
     deleteTeam.mutate({ id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListTeamsQueryKey() });
@@ -71,10 +76,24 @@ export function Teams() {
           <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("teams.title")}</h1>
           <p className="text-muted-foreground mt-1">{t("teams.subtitle")}</p>
         </div>
-        <Button onClick={() => setOpen(true)} data-testid="button-create-team">
-          <Plus className="h-4 w-4 me-2" />
-          {t("teams.new")}
-        </Button>
+        {canManage ? (
+          <Button onClick={() => setOpen(true)} data-testid="button-create-team">
+            <Plus className="h-4 w-4 me-2" />
+            {t("teams.new")}
+          </Button>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>
+                <Button disabled variant="outline" className="opacity-60">
+                  <Lock className="h-4 w-4 me-2" />
+                  {t("teams.new")}
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{t("common.no_permission")}</TooltipContent>
+          </Tooltip>
+        )}
       </div>
 
       {isLoading ? (
@@ -90,9 +109,11 @@ export function Teams() {
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">
                     <CardTitle className="text-base font-semibold">{team.name}</CardTitle>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(team.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {canManage && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(team.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                   {team.description && <p className="text-sm text-muted-foreground">{team.description}</p>}
                 </CardHeader>
@@ -131,37 +152,39 @@ export function Teams() {
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("teams.create_title")}</DialogTitle>
-          </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField control={form.control} name="name" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("teams.name_label")}</FormLabel>
-                  <FormControl><Input {...field} placeholder={t("teams.name_placeholder")} data-testid="input-team-name" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="description" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("common.description")}</FormLabel>
-                  <FormControl><Textarea {...field} placeholder={t("teams.desc_placeholder")} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
-                <Button type="submit" disabled={createTeam.isPending} data-testid="button-submit-team">
-                  {createTeam.isPending ? t("common.creating") : t("common.create")}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {canManage && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("teams.create_title")}</DialogTitle>
+            </DialogHeader>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <FormField control={form.control} name="name" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("teams.name_label")}</FormLabel>
+                    <FormControl><Input {...field} placeholder={t("teams.name_placeholder")} data-testid="input-team-name" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="description" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("common.description")}</FormLabel>
+                    <FormControl><Textarea {...field} placeholder={t("teams.desc_placeholder")} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
+                  <Button type="submit" disabled={createTeam.isPending} data-testid="button-submit-team">
+                    {createTeam.isPending ? t("common.creating") : t("common.create")}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

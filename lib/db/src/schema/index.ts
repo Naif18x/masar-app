@@ -6,3 +6,4 @@ export * from "./notifications";
 export * from "./comments";
 export * from "./companies";
 export * from "./invitations";
+export * from "./roles";

@@ -14,20 +14,32 @@ function requireAuth(req: Request, res: Response): number | null {
   return userId;
 }
 
-// GET /api/companies — companies the current user owns
+// GET /api/companies — companies the current user owns OR belongs to
 companiesRouter.get("/", async (req: Request, res: Response) => {
   const userId = requireAuth(req, res);
   if (!userId) return;
   try {
-    const owned = await db.select().from(companiesTable).where(eq(companiesTable.ownerId, userId));
-    const membersList = await Promise.all(
-      owned.map(async (co) => {
+    const [currentUser] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+    if (!currentUser) { res.status(404).json({ error: "User not found" }); return; }
+
+    const ownedRaw = await db.select().from(companiesTable).where(eq(companiesTable.ownerId, userId));
+    const ownedIds = new Set(ownedRaw.map(c => c.id));
+
+    const memberOfRaw: typeof ownedRaw = [];
+    if (currentUser.companyId && !ownedIds.has(currentUser.companyId)) {
+      const [memberCompany] = await db.select().from(companiesTable).where(eq(companiesTable.id, currentUser.companyId)).limit(1);
+      if (memberCompany) memberOfRaw.push(memberCompany);
+    }
+
+    const allCompanies = [...ownedRaw, ...memberOfRaw];
+    const result = await Promise.all(
+      allCompanies.map(async (co) => {
         const members = await db.select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, username: usersTable.username, role: usersTable.role, avatarUrl: usersTable.avatarUrl }).from(usersTable).where(eq(usersTable.companyId, co.id));
         const pending = await db.select().from(invitationsTable).where(and(eq(invitationsTable.companyId, co.id), eq(invitationsTable.status, "pending")));
-        return { ...co, members, pendingCount: pending.length };
+        return { ...co, members, pendingCount: pending.length, isOwner: ownedIds.has(co.id) };
       })
     );
-    res.json(membersList);
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch companies" });
   }

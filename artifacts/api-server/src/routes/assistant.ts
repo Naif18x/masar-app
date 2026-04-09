@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { db } from "@workspace/db";
-import { projectsTable as projects, tasksTable as tasks, usersTable as users, teamsTable as teams, companiesTable, invitationsTable } from "@workspace/db";
+import { projectsTable as projects, tasksTable as tasks, usersTable as users, teamsTable as teams, companiesTable, invitationsTable, rolesTable, ALL_PERMISSIONS } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 
 export const assistantRouter = Router();
@@ -176,6 +176,49 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
       parameters: { type: "object", properties: {} },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "create_role",
+      description: "Creates a custom role with specific permissions / ينشئ دوراً مخصصاً بصلاحيات محددة",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Role name" },
+          description: { type: "string", description: "Role description" },
+          permissions: {
+            type: "array",
+            items: { type: "string", enum: ["manage_teams","manage_users","create_projects","delete_projects","create_tasks","delete_tasks","manage_roles","manage_company","view_analytics"] },
+            description: "List of permissions to grant",
+          },
+        },
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "list_roles",
+      description: "Lists custom roles in the current company / يعرض الأدوار المخصصة",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "assign_role",
+      description: "Assigns a custom role to a user / يعيّن دوراً لمستخدم",
+      parameters: {
+        type: "object",
+        properties: {
+          userName: { type: "string", description: "Name or username of the user" },
+          roleName: { type: "string", description: "Name of the custom role to assign (or 'none' to remove)" },
+        },
+        required: ["userName", "roleName"],
+      },
+    },
+  },
 ];
 
 async function executeTool(
@@ -341,6 +384,45 @@ async function executeTool(
       return (isAr ? "شركاتك:\n" : "Your companies:\n") + owned.map(c => `• ${c.name} (ID: ${c.id})`).join("\n");
     }
 
+    if (name === "create_role") {
+      const permissions = ((args.permissions as string[]) ?? []).filter(p => ALL_PERMISSIONS.includes(p as typeof ALL_PERMISSIONS[number]));
+      const [role] = await db.insert(rolesTable).values({
+        name: args.name as string,
+        description: (args.description as string) ?? null,
+        companyId: context.companyId ?? null,
+        permissions: permissions.join(","),
+      }).returning();
+      return ok(
+        `تم إنشاء الدور "${role.name}" بصلاحيات: ${permissions.join(", ") || "لا صلاحيات"}.`,
+        `Role "${role.name}" created with permissions: ${permissions.join(", ") || "none"}.`
+      );
+    }
+
+    if (name === "list_roles") {
+      const allRoles = context.companyId
+        ? await db.select().from(rolesTable).where(eq(rolesTable.companyId, context.companyId))
+        : [];
+      if (!allRoles.length) return isAr ? "لا توجد أدوار مخصصة بعد." : "No custom roles created yet.";
+      return (isAr ? "الأدوار:\n" : "Roles:\n") + allRoles.map(r => `• ${r.name}: ${r.permissions || (isAr ? "بدون صلاحيات" : "no permissions")}`).join("\n");
+    }
+
+    if (name === "assign_role") {
+      const allUsers = await db.select().from(users);
+      const q = (args.userName as string).toLowerCase();
+      const target = allUsers.find(u => u.name.toLowerCase().includes(q) || (u.username ?? "").toLowerCase() === q);
+      if (!target) return fail(`المستخدم "${args.userName}" غير موجود.`, `User "${args.userName}" not found.`);
+      const roleNameArg = (args.roleName as string).toLowerCase();
+      if (roleNameArg === "none" || roleNameArg === "بدون") {
+        await db.update(users).set({ customRoleId: null }).where(eq(users.id, target.id));
+        return ok(`تم إزالة الدور من "${target.name}".`, `Removed role from "${target.name}".`);
+      }
+      const allRoles = await db.select().from(rolesTable);
+      const role = allRoles.find(r => r.name.toLowerCase().includes(roleNameArg));
+      if (!role) return fail(`الدور "${args.roleName}" غير موجود.`, `Role "${args.roleName}" not found.`);
+      await db.update(users).set({ customRoleId: role.id }).where(eq(users.id, target.id));
+      return ok(`تم تعيين الدور "${role.name}" للمستخدم "${target.name}".`, `Role "${role.name}" assigned to "${target.name}".`);
+    }
+
     return fail("أمر غير معروف.", "Unknown command.");
   } catch (err: unknown) {
     return fail(`خطأ: ${err instanceof Error ? err.message : String(err)}`, `Error: ${err instanceof Error ? err.message : String(err)}`);
@@ -384,20 +466,26 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
 ${companyContext}
 يمكنك:
 - إنشاء مشاريع ومهام وفرق وشركات
-- دعوة مستخدمين موجودين للانضمام للشركة (باسمهم أو اسم المستخدم أو البريد) — استخدم invite_user
-- إضافة مستخدمين جدد مباشرة — استخدم add_user
+- دعوة مستخدمين موجودين للانضمام للشركة — استخدم invite_user
+- إضافة مستخدمين جدد — استخدم add_user
+- إنشاء أدوار مخصصة بصلاحيات محددة — استخدم create_role
+- تعيين دور لمستخدم — استخدم assign_role
 - تحديث حالة المهام ونسبة تقدم المشاريع
-- عرض قوائم المشاريع والمهام والمستخدمين والشركات
-عندما يطلب المستخدم إضافة شخص موجود بالاسم، استخدم invite_user. كن موجزاً ومباشراً.`
+- عرض قوائم المشاريع والمهام والمستخدمين والشركات والأدوار
+الصلاحيات المتاحة: manage_teams, manage_users, create_projects, delete_projects, create_tasks, delete_tasks, manage_roles, manage_company, view_analytics
+كن موجزاً ومباشراً.`
     : `You are the MASAR AI assistant for project and team management. Reply in English only.
 ${companyContext}
 You can:
 - Create projects, tasks, teams, and companies
-- Invite existing users to join the company by name, username, or email — use invite_user
-- Add brand new users directly — use add_user
+- Invite existing users to join the company — use invite_user
+- Add brand new users — use add_user
+- Create custom roles with specific permissions — use create_role
+- Assign roles to users — use assign_role
 - Update task statuses and project progress
-- List projects, tasks, users, and companies
-When the user asks to add or invite someone by name, use invite_user. Be concise and direct.`;
+- List projects, tasks, users, companies, and roles
+Available permissions: manage_teams, manage_users, create_projects, delete_projects, create_tasks, delete_tasks, manage_roles, manage_company, view_analytics
+Be concise and direct.`;
 
   const chatMessages: Parameters<typeof openai.chat.completions.create>[0]["messages"] = [
     { role: "system", content: systemPrompt },

@@ -10,6 +10,7 @@ export const usersTable = pgTable("users", {
   passwordHash: text("password_hash"),
   role: text("role", { enum: ["manager", "member"] }).notNull().default("member"),
   companyId: integer("company_id"),
+  customRoleId: integer("custom_role_id"),
   teamId: integer("team_id"),
   avatarUrl: text("avatar_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db";
+import { usersTable, rolesTable, parsePermissions } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 declare module "express-session" {
@@ -251,7 +251,15 @@ authRouter.get("/me", async (req: Request, res: Response) => {
       res.status(401).json({ error: "المستخدم غير موجود" });
       return;
     }
-    res.json({ user: stripPassword(users[0]) });
+    const user = users[0];
+    let permissions: string[] = [];
+    if (user.role === "manager") {
+      permissions = ["manage_teams","manage_users","create_projects","delete_projects","create_tasks","delete_tasks","manage_roles","manage_company","view_analytics"];
+    } else if (user.customRoleId) {
+      const [customRole] = await db.select().from(rolesTable).where(eq(rolesTable.id, user.customRoleId)).limit(1);
+      if (customRole) permissions = parsePermissions(customRole.permissions);
+    }
+    res.json({ user: { ...stripPassword(user), permissions } });
   } catch (err) {
     res.status(500).json({ error: "خطأ في الخادم" });
   }

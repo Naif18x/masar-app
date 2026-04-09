@@ -63,6 +63,8 @@ const translations: Record<string, Record<Lang, string>> = {
   "common.role_manager":     { ar: "مدير",            en: "Manager" },
   "common.role_member":      { ar: "عضو",             en: "Member" },
   "common.member":           { ar: "عضو",             en: "Member" },
+  "common.no_permission":    { ar: "لا تملك الصلاحية لهذا الإجراء", en: "You don't have permission for this action" },
+  "common.none":             { ar: "بدون دور",        en: "None" },
   "common.send":             { ar: "إرسال",           en: "Send" },
   "common.sending":          { ar: "جاري الإرسال...", en: "Sending..." },
   "common.accept":           { ar: "قبول",            en: "Accept" },
@@ -304,6 +306,42 @@ const translations: Record<string, Record<Lang, string>> = {
   "assistant.tool_list_tasks":      { ar: "جلب المهام",                              en: "Fetch Tasks" },
   "assistant.tool_list_users":      { ar: "جلب المستخدمين",                          en: "Fetch Users" },
   "assistant.tool_list_companies":  { ar: "جلب الشركات",                             en: "Fetch Companies" },
+  "assistant.tool_create_role":     { ar: "إنشاء صلاحية",                            en: "Create Role" },
+  "assistant.tool_assign_role":     { ar: "تعيين صلاحية",                            en: "Assign Role" },
+  "assistant.tool_list_roles":      { ar: "جلب الصلاحيات",                           en: "Fetch Roles" },
+
+  // Roles
+  "roles.title":             { ar: "الأدوار والصلاحيات",          en: "Roles & Permissions" },
+  "roles.subtitle":          { ar: "أنشئ أدواراً مخصصة وحدد صلاحياتها", en: "Create custom roles and define their permissions" },
+  "roles.new":               { ar: "دور جديد",                    en: "New Role" },
+  "roles.create_title":      { ar: "إنشاء دور جديد",              en: "Create New Role" },
+  "roles.edit_title":        { ar: "تعديل الدور",                 en: "Edit Role" },
+  "roles.name_label":        { ar: "اسم الدور",                   en: "Role Name" },
+  "roles.name_placeholder":  { ar: "مثال: مشرف المشاريع",         en: "e.g. Project Supervisor" },
+  "roles.desc_label":        { ar: "الوصف (اختياري)",             en: "Description (optional)" },
+  "roles.permissions_label": { ar: "الصلاحيات",                   en: "Permissions" },
+  "roles.no_roles":          { ar: "لا توجد أدوار مخصصة بعد",     en: "No custom roles yet" },
+  "roles.create_success":    { ar: "تم إنشاء الدور بنجاح",        en: "Role created successfully" },
+  "roles.update_success":    { ar: "تم تحديث الدور بنجاح",        en: "Role updated successfully" },
+  "roles.delete_success":    { ar: "تم حذف الدور",                en: "Role deleted" },
+  "roles.assign_success":    { ar: "تم تعيين الدور للمستخدم",     en: "Role assigned to user" },
+
+  // Permission labels
+  "perm.manage_teams":    { ar: "إدارة الفرق",      en: "Manage Teams" },
+  "perm.manage_users":    { ar: "إدارة المستخدمين",  en: "Manage Users" },
+  "perm.create_projects": { ar: "إنشاء المشاريع",   en: "Create Projects" },
+  "perm.delete_projects": { ar: "حذف المشاريع",     en: "Delete Projects" },
+  "perm.create_tasks":    { ar: "إنشاء المهام",     en: "Create Tasks" },
+  "perm.delete_tasks":    { ar: "حذف المهام",       en: "Delete Tasks" },
+  "perm.manage_roles":    { ar: "إدارة الأدوار",    en: "Manage Roles" },
+  "perm.manage_company":  { ar: "إدارة الشركة",     en: "Manage Company" },
+  "perm.view_analytics":  { ar: "عرض التحليلات",   en: "View Analytics" },
+
+  // Companies member section
+  "companies.member_of":       { ar: "الشركات التي أنتمي إليها",   en: "Companies I Belong To" },
+  "companies.owned_by":        { ar: "الشركات التي أملكها",         en: "Companies I Own" },
+  "companies.member_badge":    { ar: "عضو",                          en: "Member" },
+  "companies.no_member_hint":  { ar: "اقبل دعوة للانضمام إلى شركة", en: "Accept an invitation to join a company" },
 };
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
