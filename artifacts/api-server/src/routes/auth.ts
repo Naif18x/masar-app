@@ -87,6 +87,104 @@ authRouter.post("/logout", (req: Request, res: Response) => {
   });
 });
 
+authRouter.patch("/profile", async (req: Request, res: Response) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+
+  const { name, email, avatarUrl } = req.body as {
+    name?: string;
+    email?: string;
+    avatarUrl?: string;
+  };
+
+  try {
+    if (email) {
+      const existing = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.email, email))
+        .limit(1);
+      if (existing[0] && existing[0].id !== req.session.userId) {
+        res.status(409).json({ error: "البريد الإلكتروني مستخدم بالفعل" });
+        return;
+      }
+    }
+
+    const updates: Partial<typeof usersTable.$inferInsert> = {};
+    if (name?.trim()) updates.name = name.trim();
+    if (email?.trim()) updates.email = email.trim();
+    if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl || null;
+
+    if (Object.keys(updates).length === 0) {
+      res.status(400).json({ error: "لا توجد بيانات للتحديث" });
+      return;
+    }
+
+    const updated = await db
+      .update(usersTable)
+      .set(updates)
+      .where(eq(usersTable.id, req.session.userId))
+      .returning();
+
+    res.json({ user: stripPassword(updated[0]) });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});
+
+authRouter.patch("/password", async (req: Request, res: Response) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+
+  const { currentPassword, newPassword } = req.body as {
+    currentPassword?: string;
+    newPassword?: string;
+  };
+
+  if (!currentPassword || !newPassword) {
+    res.status(400).json({ error: "كلمة المرور الحالية والجديدة مطلوبتان" });
+    return;
+  }
+
+  if (newPassword.length < 6) {
+    res.status(400).json({ error: "كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل" });
+    return;
+  }
+
+  try {
+    const users = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, req.session.userId))
+      .limit(1);
+
+    if (!users[0]?.passwordHash) {
+      res.status(400).json({ error: "لا يمكن تغيير كلمة المرور" });
+      return;
+    }
+
+    const valid = await bcrypt.compare(currentPassword, users[0].passwordHash);
+    if (!valid) {
+      res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await db
+      .update(usersTable)
+      .set({ passwordHash: newHash })
+      .where(eq(usersTable.id, req.session.userId));
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});
+
 authRouter.get("/me", async (req: Request, res: Response) => {
   if (!req.session.userId) {
     res.status(401).json({ error: "غير مسجل الدخول" });

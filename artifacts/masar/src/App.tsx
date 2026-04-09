@@ -13,6 +13,7 @@ import { Tasks } from "@/pages/tasks";
 import { Teams } from "@/pages/teams";
 import { Users } from "@/pages/users";
 import { Notifications } from "@/pages/notifications";
+import { Profile } from "@/pages/profile";
 import { ChatWidget } from "@/components/assistant/chat-widget";
 import { Login } from "@/pages/login";
 import { Register } from "@/pages/register";
@@ -49,6 +50,7 @@ function ProtectedRoutes() {
         <Route path="/teams" component={Teams} />
         <Route path="/users" component={Users} />
         <Route path="/notifications" component={Notifications} />
+        <Route path="/profile" component={Profile} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>

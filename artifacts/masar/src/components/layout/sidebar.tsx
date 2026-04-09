@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useListNotifications } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/auth-context";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function Sidebar() {
   const [location] = useLocation();
@@ -121,15 +122,28 @@ export function Sidebar() {
 
       <div className="p-4 border-t border-sidebar-border">
         <div className={cn("flex items-center gap-3", collapsed && "justify-center")}>
-          <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0">
-            <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
-          </div>
-          {!collapsed && (
+          {collapsed ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link href="/profile" className="block">
+                  <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-sidebar-primary transition-all">
+                    <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
+                  </div>
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="left">{user?.name ?? ""}</TooltipContent>
+            </Tooltip>
+          ) : (
             <>
-              <div className="flex flex-col overflow-hidden flex-1 min-w-0">
-                <span className="text-sm font-medium text-sidebar-foreground truncate">{user?.name ?? "..."}</span>
-                <span className="text-xs text-sidebar-foreground/60 truncate">{user?.email ?? ""}</span>
-              </div>
+              <Link href="/profile" className="flex items-center gap-3 flex-1 min-w-0 group">
+                <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0 group-hover:ring-2 group-hover:ring-sidebar-primary transition-all">
+                  <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
+                </div>
+                <div className="flex flex-col overflow-hidden flex-1 min-w-0">
+                  <span className="text-sm font-medium text-sidebar-foreground truncate group-hover:text-sidebar-primary transition-colors">{user?.name ?? "..."}</span>
+                  <span className="text-xs text-sidebar-foreground/60 truncate">{user?.email ?? ""}</span>
+                </div>
+              </Link>
               <Button
                 variant="ghost"
                 size="icon"

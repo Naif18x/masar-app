@@ -15,6 +15,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (data: { name?: string; email?: string; avatarUrl?: string }) => Promise<void>;
+  updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -64,8 +66,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
+  const updateProfile = async (data: { name?: string; email?: string; avatarUrl?: string }) => {
+    const d = await apiFetch("/api/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }) as { user: AuthUser };
+    setUser(d.user);
+  };
+
+  const updatePassword = async (currentPassword: string, newPassword: string) => {
+    await apiFetch("/api/auth/password", {
+      method: "PATCH",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );
