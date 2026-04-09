@@ -8,14 +8,7 @@ import { Bell, CheckCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-
-const typeLabels: Record<string, string> = {
-  task_assigned: "مهمة مسندة",
-  task_updated: "تحديث مهمة",
-  project_updated: "تحديث مشروع",
-  deadline_reminder: "تذكير موعد",
-  comment_added: "تعليق جديد",
-};
+import { useLanguage } from "@/contexts/language-context";
 
 const typeColors: Record<string, string> = {
   task_assigned: "bg-blue-100 text-blue-700",
@@ -26,16 +19,25 @@ const typeColors: Record<string, string> = {
 };
 
 export function Notifications() {
+  const { t } = useLanguage();
   const { data: notifications, isLoading } = useListNotifications();
   const markRead = useMarkNotificationRead();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const typeLabels: Record<string, string> = {
+    task_assigned: t("notifications.type_task_assigned"),
+    task_updated: t("notifications.type_task_updated"),
+    project_updated: t("notifications.type_project_updated"),
+    deadline_reminder: t("notifications.type_deadline_reminder"),
+    comment_added: t("notifications.type_comment_added"),
+  };
+
   const handleMarkRead = (id: number) => {
     markRead.mutate({ id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListNotificationsQueryKey() });
-        toast({ title: "تم تحديد الإشعار كمقروء" });
+        toast({ title: t("notifications.marked_read") });
       },
     });
   };
@@ -46,13 +48,15 @@ export function Notifications() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground tracking-tight">الإشعارات</h1>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("notifications.title")}</h1>
           <p className="text-muted-foreground mt-1">
-            {unreadCount > 0 ? `لديك ${unreadCount} إشعار غير مقروء` : "جميع الإشعارات مقروءة"}
+            {unreadCount > 0
+              ? t("notifications.subtitle_unread").replace("{n}", String(unreadCount))
+              : t("notifications.subtitle_all_read")}
           </p>
         </div>
         {unreadCount > 0 && (
-          <Badge variant="destructive" className="text-sm px-3 py-1">{unreadCount} جديد</Badge>
+          <Badge variant="destructive" className="text-sm px-3 py-1">{unreadCount} {t("notifications.new_badge")}</Badge>
         )}
       </div>
 
@@ -71,10 +75,10 @@ export function Notifications() {
                   <div className="flex items-start gap-3">
                     <div className={cn("w-2 h-2 rounded-full mt-2 flex-shrink-0", notification.isRead ? "bg-muted-foreground/30" : "bg-primary")} />
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <p className="text-sm font-semibold text-foreground">{notification.title}</p>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${typeColors[notification.type]}`}>
-                          {typeLabels[notification.type]}
+                          {typeLabels[notification.type] ?? notification.type}
                         </span>
                       </div>
                       <p className="text-sm text-muted-foreground">{notification.message}</p>
@@ -90,8 +94,8 @@ export function Notifications() {
                       disabled={markRead.isPending}
                       data-testid={`button-mark-read-${notification.id}`}
                     >
-                      <CheckCheck className="h-3.5 w-3.5 ml-1" />
-                      تحديد كمقروء
+                      <CheckCheck className="h-3.5 w-3.5 me-1" />
+                      {t("notifications.mark_read")}
                     </Button>
                   )}
                 </div>
@@ -102,7 +106,7 @@ export function Notifications() {
       ) : (
         <div className="text-center py-20 text-muted-foreground">
           <Bell className="h-12 w-12 mx-auto mb-3 opacity-40" />
-          <p className="text-lg font-medium">لا توجد إشعارات</p>
+          <p className="text-lg font-medium">{t("notifications.no_notifs")}</p>
         </div>
       )}
     </div>

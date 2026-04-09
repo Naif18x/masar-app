@@ -11,18 +11,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Users, Trash2, User } from "lucide-react";
+import { Plus, Users, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useLanguage } from "@/contexts/language-context";
 
 const teamSchema = z.object({
-  name: z.string().min(1, "اسم الفريق مطلوب"),
+  name: z.string().min(1),
   description: z.string().optional(),
 });
 
 type TeamForm = z.infer<typeof teamSchema>;
 
 export function Teams() {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const { data: teams, isLoading } = useListTeams();
   const { data: users } = useListUsers();
@@ -44,9 +46,9 @@ export function Teams() {
           queryClient.invalidateQueries({ queryKey: getListTeamsQueryKey() });
           setOpen(false);
           form.reset();
-          toast({ title: "تم إنشاء الفريق بنجاح" });
+          toast({ title: t("teams.create_success") });
         },
-        onError: () => toast({ title: "فشل إنشاء الفريق", variant: "destructive" }),
+        onError: () => toast({ title: t("teams.create_error"), variant: "destructive" }),
       }
     );
   };
@@ -55,7 +57,7 @@ export function Teams() {
     deleteTeam.mutate({ id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListTeamsQueryKey() });
-        toast({ title: "تم حذف الفريق" });
+        toast({ title: t("teams.delete_success") });
       },
     });
   };
@@ -66,12 +68,12 @@ export function Teams() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground tracking-tight">الفرق</h1>
-          <p className="text-muted-foreground mt-1">إدارة فرق العمل وأعضائها</p>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("teams.title")}</h1>
+          <p className="text-muted-foreground mt-1">{t("teams.subtitle")}</p>
         </div>
         <Button onClick={() => setOpen(true)} data-testid="button-create-team">
-          <Plus className="h-4 w-4 ml-2" />
-          فريق جديد
+          <Plus className="h-4 w-4 me-2" />
+          {t("teams.new")}
         </Button>
       </div>
 
@@ -97,7 +99,7 @@ export function Teams() {
                 <CardContent>
                   <div className="flex items-center gap-2 mb-3">
                     <Users className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">{members.length} عضو</span>
+                    <span className="text-sm text-muted-foreground">{members.length} {t("common.member")}</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {members.slice(0, 5).map(member => (
@@ -115,7 +117,7 @@ export function Teams() {
                     )}
                   </div>
                   {members.length === 0 && (
-                    <p className="text-xs text-muted-foreground text-center py-2">لا يوجد أعضاء</p>
+                    <p className="text-xs text-muted-foreground text-center py-2">{t("teams.no_members")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -125,35 +127,35 @@ export function Teams() {
       ) : (
         <div className="text-center py-20 text-muted-foreground">
           <Users className="h-12 w-12 mx-auto mb-3 opacity-40" />
-          <p className="text-lg font-medium">لا توجد فرق</p>
+          <p className="text-lg font-medium">{t("teams.no_teams")}</p>
         </div>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>إنشاء فريق جديد</DialogTitle>
+            <DialogTitle>{t("teams.create_title")}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="name" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>اسم الفريق</FormLabel>
-                  <FormControl><Input {...field} placeholder="أدخل اسم الفريق" data-testid="input-team-name" /></FormControl>
+                  <FormLabel>{t("teams.name_label")}</FormLabel>
+                  <FormControl><Input {...field} placeholder={t("teams.name_placeholder")} data-testid="input-team-name" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
               <FormField control={form.control} name="description" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>الوصف</FormLabel>
-                  <FormControl><Textarea {...field} placeholder="وصف الفريق (اختياري)" /></FormControl>
+                  <FormLabel>{t("common.description")}</FormLabel>
+                  <FormControl><Textarea {...field} placeholder={t("teams.desc_placeholder")} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
                 <Button type="submit" disabled={createTeam.isPending} data-testid="button-submit-team">
-                  {createTeam.isPending ? "جاري الإنشاء..." : "إنشاء"}
+                  {createTeam.isPending ? t("common.creating") : t("common.create")}
                 </Button>
               </DialogFooter>
             </form>

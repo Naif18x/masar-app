@@ -15,10 +15,11 @@ import { z } from "zod";
 import { Plus, UserCircle, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useLanguage } from "@/contexts/language-context";
 
 const userSchema = z.object({
-  name: z.string().min(1, "الاسم مطلوب"),
-  email: z.string().email("بريد إلكتروني غير صحيح"),
+  name: z.string().min(1),
+  email: z.string().email(),
   role: z.enum(["manager", "member"]),
   teamId: z.string().optional(),
 });
@@ -26,6 +27,7 @@ const userSchema = z.object({
 type UserForm = z.infer<typeof userSchema>;
 
 export function Users() {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const { data: users, isLoading } = useListUsers();
   const { data: teams } = useListTeams();
@@ -54,9 +56,9 @@ export function Users() {
           queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
           setOpen(false);
           form.reset();
-          toast({ title: "تم إضافة المستخدم بنجاح" });
+          toast({ title: t("users.add_success") });
         },
-        onError: () => toast({ title: "فشل إضافة المستخدم", variant: "destructive" }),
+        onError: () => toast({ title: t("users.add_error"), variant: "destructive" }),
       }
     );
   };
@@ -65,7 +67,7 @@ export function Users() {
     deleteUser.mutate({ id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
-        toast({ title: "تم حذف المستخدم" });
+        toast({ title: t("users.delete_success") });
       },
     });
   };
@@ -76,12 +78,12 @@ export function Users() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground tracking-tight">المستخدمون</h1>
-          <p className="text-muted-foreground mt-1">إدارة أعضاء الفريق وأدوارهم</p>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("users.title")}</h1>
+          <p className="text-muted-foreground mt-1">{t("users.subtitle")}</p>
         </div>
         <Button onClick={() => setOpen(true)} data-testid="button-create-user">
-          <Plus className="h-4 w-4 ml-2" />
-          مستخدم جديد
+          <Plus className="h-4 w-4 me-2" />
+          {t("users.new")}
         </Button>
       </div>
 
@@ -102,12 +104,12 @@ export function Users() {
                     <div>
                       <p className="text-sm font-semibold text-foreground">{user.name}</p>
                       <p className="text-xs text-muted-foreground">{user.email}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">الفريق: {getTeamName(user.teamId)}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{t("common.team")}: {getTeamName(user.teamId)}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant={user.role === "manager" ? "default" : "secondary"}>
-                      {user.role === "manager" ? "مدير" : "عضو"}
+                      {user.role === "manager" ? t("common.role_manager") : t("common.member")}
                     </Badge>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(user.id)} data-testid={`button-delete-user-${user.id}`}>
                       <Trash2 className="h-3.5 w-3.5" />
@@ -121,27 +123,27 @@ export function Users() {
       ) : (
         <div className="text-center py-20 text-muted-foreground">
           <UserCircle className="h-12 w-12 mx-auto mb-3 opacity-40" />
-          <p className="text-lg font-medium">لا يوجد مستخدمون</p>
+          <p className="text-lg font-medium">{t("users.no_users")}</p>
         </div>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>إضافة مستخدم جديد</DialogTitle>
+            <DialogTitle>{t("users.add_title")}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="name" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>الاسم الكامل</FormLabel>
-                  <FormControl><Input {...field} placeholder="أدخل الاسم الكامل" data-testid="input-user-name" /></FormControl>
+                  <FormLabel>{t("profile.fullname")}</FormLabel>
+                  <FormControl><Input {...field} placeholder={t("users.name_placeholder")} data-testid="input-user-name" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
               <FormField control={form.control} name="email" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>البريد الإلكتروني</FormLabel>
+                  <FormLabel>{t("auth.email")}</FormLabel>
                   <FormControl><Input {...field} type="email" placeholder="example@domain.com" data-testid="input-user-email" /></FormControl>
                   <FormMessage />
                 </FormItem>
@@ -149,12 +151,12 @@ export function Users() {
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="role" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>الدور</FormLabel>
+                    <FormLabel>{t("users.role")}</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                       <SelectContent>
-                        <SelectItem value="manager">مدير</SelectItem>
-                        <SelectItem value="member">عضو</SelectItem>
+                        <SelectItem value="manager">{t("common.role_manager")}</SelectItem>
+                        <SelectItem value="member">{t("common.member")}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -162,9 +164,9 @@ export function Users() {
                 )} />
                 <FormField control={form.control} name="teamId" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>الفريق</FormLabel>
+                    <FormLabel>{t("common.team")}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="اختر فريق" /></SelectTrigger></FormControl>
+                      <FormControl><SelectTrigger><SelectValue placeholder={t("users.select_team")} /></SelectTrigger></FormControl>
                       <SelectContent>
                         {teams?.map(t => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
                       </SelectContent>
@@ -174,9 +176,9 @@ export function Users() {
                 )} />
               </div>
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
                 <Button type="submit" disabled={createUser.isPending} data-testid="button-submit-user">
-                  {createUser.isPending ? "جاري الإضافة..." : "إضافة"}
+                  {createUser.isPending ? t("users.adding") : t("users.add")}
                 </Button>
               </DialogFooter>
             </form>

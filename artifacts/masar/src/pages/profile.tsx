@@ -42,7 +42,7 @@ export function Profile() {
 
   const handleUsernameChange = (val: string) => {
     setUsername(val);
-    const clean = val.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+    const clean = val.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
     if (!clean || clean === user?.username) { setUsernameStatus("idle"); return; }
     if (clean.length < 3) { setUsernameStatus("invalid"); return; }
     setUsernameStatus("checking");
@@ -71,7 +71,7 @@ export function Profile() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
-      setProfileError("حجم الصورة يجب أن يكون أقل من 2 ميجابايت");
+      setProfileError(t("profile.error_file_size"));
       return;
     }
     const reader = new FileReader();
@@ -87,7 +87,7 @@ export function Profile() {
     setProfileError("");
     setProfileSuccess("");
     setProfileLoading(true);
-    if (usernameStatus === "taken") { setProfileError("اسم المستخدم مأخوذ"); setProfileLoading(false); return; }
+    if (usernameStatus === "taken") { setProfileError(t("profile.error_username_taken")); setProfileLoading(false); return; }
     try {
       await updateProfile({
         name: name.trim() || undefined,
@@ -95,9 +95,9 @@ export function Profile() {
         avatarUrl: avatarPreview ?? undefined,
         username: username.trim() || undefined,
       });
-      setProfileSuccess("تم تحديث الملف الشخصي بنجاح");
+      setProfileSuccess(t("profile.success"));
     } catch (err) {
-      setProfileError(err instanceof Error ? err.message : "خطأ في التحديث");
+      setProfileError(err instanceof Error ? err.message : t("profile.error_update"));
     } finally {
       setProfileLoading(false);
     }
@@ -109,33 +109,33 @@ export function Profile() {
     setPasswordSuccess("");
 
     if (newPassword !== confirmPassword) {
-      setPasswordError("كلمتا المرور الجديدتان غير متطابقتين");
+      setPasswordError(t("profile.error_pass_no_match"));
       return;
     }
     if (newPassword.length < 6) {
-      setPasswordError("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+      setPasswordError(t("profile.error_pass_short"));
       return;
     }
 
     setPasswordLoading(true);
     try {
       await updatePassword(currentPassword, newPassword);
-      setPasswordSuccess("تم تغيير كلمة المرور بنجاح");
+      setPasswordSuccess(t("profile.pass_success"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (err) {
-      setPasswordError(err instanceof Error ? err.message : "خطأ في تغيير كلمة المرور");
+      setPasswordError(err instanceof Error ? err.message : t("profile.error_pass_change"));
     } finally {
       setPasswordLoading(false);
     }
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6" >
+    <div className="max-w-2xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{t("profile.title")}</h1>
-        <p className="text-muted-foreground text-sm mt-1">إدارة معلومات حسابك الشخصية</p>
+        <p className="text-muted-foreground text-sm mt-1">{t("profile.subtitle")}</p>
       </div>
 
       {/* Profile Info Card */}
@@ -179,8 +179,8 @@ export function Profile() {
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Camera className="h-4 w-4 ml-2" />
-                  تغيير الصورة
+                  <Camera className="h-4 w-4 me-2" />
+                  {t("profile.change_photo")}
                 </Button>
                 {avatarPreview && (
                   <Button
@@ -190,10 +190,10 @@ export function Profile() {
                     className="text-destructive hover:text-destructive"
                     onClick={() => setAvatarPreview(null)}
                   >
-                    حذف الصورة
+                    {t("profile.remove_photo")}
                   </Button>
                 )}
-                <p className="text-xs text-muted-foreground">JPG, PNG, GIF — حتى 2MB</p>
+                <p className="text-xs text-muted-foreground">{t("profile.photo_hint")}</p>
               </div>
             </div>
 
@@ -202,45 +202,45 @@ export function Profile() {
             {/* Name, Username & Email */}
             <div className="grid gap-4">
               <div className="space-y-2">
-                <Label htmlFor="name">الاسم الكامل</Label>
+                <Label htmlFor="name">{t("profile.fullname")}</Label>
                 <Input
                   id="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="اسمك الكامل"
+                  placeholder={t("auth.name_placeholder")}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="username" className="flex items-center gap-1">
                   <AtSign className="h-3.5 w-3.5" />
-                  اسم المستخدم
+                  {t("profile.username_label")}
                 </Label>
                 <div className="relative">
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm select-none">@</span>
+                  <span className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm select-none">@</span>
                   <Input
                     id="username"
                     value={username}
                     onChange={(e) => handleUsernameChange(e.target.value)}
                     placeholder="your_username"
                     dir="ltr"
-                    className="pr-7 text-left"
+                    className="ps-7 text-left"
                   />
                 </div>
                 <div className="flex justify-end text-xs">
-                  {usernameStatus === "checking" && <span className="text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />جاري التحقق...</span>}
-                  {usernameStatus === "available" && <span className="text-green-600 flex items-center gap-1"><CheckCircle className="h-3 w-3" />متاح</span>}
-                  {usernameStatus === "taken" && <span className="text-destructive flex items-center gap-1"><XCircle className="h-3 w-3" />مأخوذ</span>}
-                  {usernameStatus === "invalid" && <span className="text-muted-foreground">3 أحرف على الأقل (a-z, 0-9, _)</span>}
+                  {usernameStatus === "checking" && <span className="text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />{t("common.checking")}</span>}
+                  {usernameStatus === "available" && <span className="text-green-600 flex items-center gap-1"><CheckCircle className="h-3 w-3" />{t("common.available")}</span>}
+                  {usernameStatus === "taken" && <span className="text-destructive flex items-center gap-1"><XCircle className="h-3 w-3" />{t("common.taken")}</span>}
+                  {usernameStatus === "invalid" && <span className="text-muted-foreground">{t("auth.username_hint")}</span>}
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="email">البريد الإلكتروني</Label>
+                <Label htmlFor="email">{t("profile.email")}</Label>
                 <Input
                   id="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="بريدك الإلكتروني"
+                  placeholder="you@example.com"
                   dir="ltr"
                   className="text-left"
                 />
@@ -253,7 +253,7 @@ export function Profile() {
             <div className="flex justify-start">
               <Button type="submit" disabled={profileLoading}>
                 {profileLoading ? (
-                  <><Loader2 className="h-4 w-4 animate-spin ml-2" />جاري الحفظ...</>
+                  <><Loader2 className="h-4 w-4 animate-spin me-2" />{t("profile.saving")}</>
                 ) : t("common.save")}
               </Button>
             </div>
@@ -273,7 +273,7 @@ export function Profile() {
         <CardContent>
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="currentPassword">كلمة المرور الحالية</Label>
+              <Label htmlFor="currentPassword">{t("profile.current_pass")}</Label>
               <Input
                 id="currentPassword"
                 type="password"
@@ -285,25 +285,25 @@ export function Profile() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="newPassword">كلمة المرور الجديدة</Label>
+              <Label htmlFor="newPassword">{t("profile.new_pass")}</Label>
               <Input
                 id="newPassword"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="6 أحرف على الأقل"
+                placeholder={t("profile.pass_placeholder")}
                 dir="ltr"
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">تأكيد كلمة المرور الجديدة</Label>
+              <Label htmlFor="confirmPassword">{t("profile.confirm_pass")}</Label>
               <Input
                 id="confirmPassword"
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="أعد كتابة كلمة المرور الجديدة"
+                placeholder={t("profile.confirm_placeholder")}
                 dir="ltr"
                 required
               />
@@ -315,7 +315,7 @@ export function Profile() {
             <div className="flex justify-start">
               <Button type="submit" disabled={passwordLoading}>
                 {passwordLoading ? (
-                  <><Loader2 className="h-4 w-4 animate-spin ml-2" />جاري التغيير...</>
+                  <><Loader2 className="h-4 w-4 animate-spin me-2" />{t("profile.changing")}</>
                 ) : t("profile.change_password")}
               </Button>
             </div>
@@ -334,13 +334,13 @@ export function Profile() {
         <CardContent>
           <dl className="grid gap-3 text-sm">
             <div className="flex justify-between items-center py-2 border-b">
-              <dt className="text-muted-foreground">الدور</dt>
+              <dt className="text-muted-foreground">{t("profile.role")}</dt>
               <dd className="font-medium">
-                {user?.role === "manager" ? "مدير" : "عضو"}
+                {user?.role === "manager" ? t("common.role_manager") : t("common.member")}
               </dd>
             </div>
             <div className="flex justify-between items-center py-2">
-              <dt className="text-muted-foreground">معرّف الحساب</dt>
+              <dt className="text-muted-foreground">{t("profile.account_id")}</dt>
               <dd className="font-mono text-xs text-muted-foreground">#{user?.id}</dd>
             </div>
           </dl>
