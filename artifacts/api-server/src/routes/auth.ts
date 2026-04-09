@@ -1,0 +1,107 @@
+import { Router, Request, Response } from "express";
+import bcrypt from "bcryptjs";
+import { db } from "@workspace/db";
+import { usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+
+declare module "express-session" {
+  interface SessionData {
+    userId: number;
+  }
+}
+
+export const authRouter = Router();
+
+function stripPassword<T extends { passwordHash?: string | null }>(user: T) {
+  const { passwordHash: _, ...safe } = user;
+  return safe;
+}
+
+authRouter.post("/login", async (req: Request, res: Response) => {
+  const { email, password } = req.body as { email?: string; password?: string };
+
+  if (!email || !password) {
+    res.status(400).json({ error: "البريد الإلكتروني وكلمة المرور مطلوبان" });
+    return;
+  }
+
+  try {
+    const users = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+    const user = users[0];
+
+    if (!user || !user.passwordHash) {
+      res.status(401).json({ error: "بيانات الدخول غير صحيحة" });
+      return;
+    }
+
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
+      res.status(401).json({ error: "بيانات الدخول غير صحيحة" });
+      return;
+    }
+
+    req.session.userId = user.id;
+    res.json({ user: stripPassword(user) });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});
+
+authRouter.post("/register", async (req: Request, res: Response) => {
+  const { name, email, password } = req.body as { name?: string; email?: string; password?: string };
+
+  if (!name || !email || !password) {
+    res.status(400).json({ error: "الاسم والبريد الإلكتروني وكلمة المرور مطلوبة" });
+    return;
+  }
+
+  if (password.length < 6) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تكون 6 أحرف على الأقل" });
+    return;
+  }
+
+  try {
+    const existing = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+    if (existing[0]) {
+      res.status(409).json({ error: "البريد الإلكتروني مستخدم بالفعل" });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const inserted = await db
+      .insert(usersTable)
+      .values({ name, email, role: "member", passwordHash })
+      .returning();
+
+    req.session.userId = inserted[0].id;
+    res.status(201).json({ user: stripPassword(inserted[0]) });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});
+
+authRouter.post("/logout", (req: Request, res: Response) => {
+  req.session.destroy(() => {
+    res.clearCookie("connect.sid");
+    res.json({ ok: true });
+  });
+});
+
+authRouter.get("/me", async (req: Request, res: Response) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+
+  try {
+    const users = await db.select().from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
+    if (!users[0]) {
+      req.session.destroy(() => {});
+      res.status(401).json({ error: "المستخدم غير موجود" });
+      return;
+    }
+    res.json({ user: stripPassword(users[0]) });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});

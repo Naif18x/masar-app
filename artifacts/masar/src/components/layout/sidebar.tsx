@@ -9,28 +9,33 @@ import {
   Bell,
   PanelLeftClose,
   PanelLeftOpen,
-  Search
+  Search,
+  LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useListNotifications } from "@workspace/api-client-react";
+import { useAuth } from "@/contexts/auth-context";
 
 export function Sidebar() {
   const [location] = useLocation();
   const [collapsed, setCollapsed] = React.useState(false);
   const { data: notifications } = useListNotifications();
+  const { user, logout } = useAuth();
   
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
 
   const navItems = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/projects", label: "Projects", icon: FolderKanban },
-    { href: "/tasks", label: "Tasks", icon: CheckSquare },
-    { href: "/teams", label: "Teams", icon: Users },
-    { href: "/users", label: "Users", icon: UserCircle },
-    { href: "/notifications", label: "Notifications", icon: Bell, badge: unreadCount },
+    { href: "/", label: "لوحة التحكم", icon: LayoutDashboard },
+    { href: "/projects", label: "المشاريع", icon: FolderKanban },
+    { href: "/tasks", label: "المهام", icon: CheckSquare },
+    { href: "/teams", label: "الفرق", icon: Users },
+    { href: "/users", label: "المستخدمون", icon: UserCircle },
+    { href: "/notifications", label: "الإشعارات", icon: Bell, badge: unreadCount },
   ];
+
+  const avatarUrl = user?.avatarUrl ?? `https://i.pravatar.cc/150?u=${user?.email ?? "user"}`;
 
   return (
     <div className={cn(
@@ -61,7 +66,7 @@ export function Sidebar() {
         </Button>
       </div>
 
-      <div className="p-4">
+      <div className="p-4 flex-1">
         <Button 
           variant="ghost" 
           size="icon" 
@@ -73,10 +78,10 @@ export function Sidebar() {
 
         {!collapsed && (
           <div className="relative mb-6">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-sidebar-foreground/50" />
+            <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-sidebar-foreground/50" />
             <Input 
-              placeholder="Search..." 
-              className="pl-9 bg-sidebar-accent/50 border-sidebar-border text-sidebar-foreground placeholder:text-sidebar-foreground/50 focus-visible:ring-sidebar-ring"
+              placeholder="بحث..." 
+              className="pr-9 bg-sidebar-accent/50 border-sidebar-border text-sidebar-foreground placeholder:text-sidebar-foreground/50 focus-visible:ring-sidebar-ring"
             />
           </div>
         )}
@@ -95,7 +100,7 @@ export function Sidebar() {
                     collapsed && "justify-center px-0"
                   )}
                 >
-                  <item.icon className={cn("h-5 w-5", isActive ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground")} />
+                  <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground")} />
                   {!collapsed && (
                     <span className="flex-1 text-sm">{item.label}</span>
                   )}
@@ -114,16 +119,27 @@ export function Sidebar() {
         </nav>
       </div>
 
-      <div className="mt-auto p-4 border-t border-sidebar-border">
+      <div className="p-4 border-t border-sidebar-border">
         <div className={cn("flex items-center gap-3", collapsed && "justify-center")}>
-          <div className="w-8 h-8 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0">
-            <img src="https://i.pravatar.cc/150?u=admin" alt="Admin" className="w-full h-full object-cover" />
+          <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0">
+            <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
           </div>
           {!collapsed && (
-            <div className="flex flex-col overflow-hidden">
-              <span className="text-sm font-medium text-sidebar-foreground truncate">Admin User</span>
-              <span className="text-xs text-sidebar-foreground/60 truncate">admin@masar.local</span>
-            </div>
+            <>
+              <div className="flex flex-col overflow-hidden flex-1 min-w-0">
+                <span className="text-sm font-medium text-sidebar-foreground truncate">{user?.name ?? "..."}</span>
+                <span className="text-xs text-sidebar-foreground/60 truncate">{user?.email ?? ""}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 flex-shrink-0"
+                onClick={logout}
+                title="تسجيل الخروج"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </>
           )}
         </div>
       </div>

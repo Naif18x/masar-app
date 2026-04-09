@@ -1,6 +1,7 @@
 import "dotenv/config";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { bootstrap } from "./bootstrap";
 
 const port = Number(process.env["PORT"] ?? "8080");
 
@@ -15,4 +16,5 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  bootstrap();
 });
