@@ -262,6 +262,48 @@ const translations: Record<string, Record<Lang, string>> = {
   "invitations.no_company":    { ar: "لست منضماً لأي شركة حتى الآن", en: "You're not part of any company yet" },
   "invitations.no_company_hint":{ ar: "انتظر دعوة من مدير شركة للانضمام إليها", en: "Wait for an invitation from a company owner to join" },
   "invitations.company":       { ar: "شركة",                       en: "Company" },
+
+  // Companies page
+  "companies.title":              { ar: "الشركات",                              en: "Companies" },
+  "companies.subtitle":           { ar: "إدارة الشركات التي تمتلكها ودعوة الأعضاء", en: "Manage your companies and invite members" },
+  "companies.new":                { ar: "شركة جديدة",                           en: "New Company" },
+  "companies.no_companies":       { ar: "لا توجد شركات بعد",                    en: "No companies yet" },
+  "companies.no_companies_hint":  { ar: "أنشئ شركتك الأولى لتبدأ بدعوة الأعضاء", en: "Create your first company to start inviting members" },
+  "companies.no_members":         { ar: "لا يوجد أعضاء في هذه الشركة",         en: "No members in this company yet" },
+  "companies.create_title":       { ar: "إنشاء شركة جديدة",                     en: "Create New Company" },
+  "companies.name_label":         { ar: "اسم الشركة",                           en: "Company Name" },
+  "companies.name_placeholder":   { ar: "أدخل اسم الشركة",                     en: "Enter company name" },
+  "companies.create_error":       { ar: "فشل إنشاء الشركة",                    en: "Failed to create company" },
+  "companies.delete_confirm":     { ar: "هل أنت متأكد من حذف هذه الشركة؟",     en: "Are you sure you want to delete this company?" },
+  "companies.owner_badge":        { ar: "مالك",                                 en: "Owner" },
+  "companies.members_label":      { ar: "الأعضاء",                              en: "Members" },
+  "companies.pending_invites":    { ar: "دعوة معلقة",                           en: "pending invite(s)" },
+  "companies.invite_label":       { ar: "دعوة عضو",                             en: "Invite Member" },
+  "companies.invite_placeholder": { ar: "بريد إلكتروني أو @اسم_مستخدم أو اسم", en: "Email, @username, or name" },
+  "companies.invite_success":     { ar: "تم إرسال الدعوة بنجاح",               en: "Invitation sent successfully" },
+  "companies.invite_error":       { ar: "فشل في إرسال الدعوة",                 en: "Failed to send invitation" },
+
+  // Nav
+  "nav.companies":    { ar: "الشركات", en: "Companies" },
+
+  // AI Assistant / chatbot
+  "assistant.name":                 { ar: "مساعد MASAR",                              en: "MASAR Assistant" },
+  "assistant.online":               { ar: "متصل",                                     en: "Online" },
+  "assistant.greeting":             { ar: "مرحباً! أنا مساعد MASAR الذكي. يمكنني مساعدتك في إدارة المشاريع والمهام والفرق والشركات ودعوة الأعضاء. ماذا تريد؟", en: "Hello! I'm the MASAR AI assistant. I can help you manage projects, tasks, teams, companies, and invite members. What would you like to do?" },
+  "assistant.placeholder":          { ar: "اكتب أمرك...",                             en: "Type your command..." },
+  "assistant.error":                { ar: "حدث خطأ في الاتصال. حاول مرة أخرى.",      en: "Connection error. Please try again." },
+  "assistant.tool_create_project":  { ar: "إنشاء مشروع",                             en: "Create Project" },
+  "assistant.tool_create_task":     { ar: "إنشاء مهمة",                              en: "Create Task" },
+  "assistant.tool_add_user":        { ar: "إضافة مستخدم",                            en: "Add User" },
+  "assistant.tool_invite_user":     { ar: "إرسال دعوة",                              en: "Send Invitation" },
+  "assistant.tool_create_team":     { ar: "إنشاء فريق",                              en: "Create Team" },
+  "assistant.tool_create_company":  { ar: "إنشاء شركة",                              en: "Create Company" },
+  "assistant.tool_update_task":     { ar: "تحديث حالة مهمة",                         en: "Update Task Status" },
+  "assistant.tool_update_project":  { ar: "تحديث تقدم مشروع",                        en: "Update Project Progress" },
+  "assistant.tool_list_projects":   { ar: "جلب المشاريع",                            en: "Fetch Projects" },
+  "assistant.tool_list_tasks":      { ar: "جلب المهام",                              en: "Fetch Tasks" },
+  "assistant.tool_list_users":      { ar: "جلب المستخدمين",                          en: "Fetch Users" },
+  "assistant.tool_list_companies":  { ar: "جلب الشركات",                             en: "Fetch Companies" },
 };
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {

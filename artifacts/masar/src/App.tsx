@@ -15,6 +15,7 @@ import { Users } from "@/pages/users";
 import { Notifications } from "@/pages/notifications";
 import { Profile } from "@/pages/profile";
 import { Invitations } from "@/pages/invitations";
+import { Companies } from "@/pages/companies";
 import { ChatWidget } from "@/components/assistant/chat-widget";
 import { Login } from "@/pages/login";
 import { Register } from "@/pages/register";
@@ -54,6 +55,7 @@ function ProtectedRoutes() {
         <Route path="/notifications" component={Notifications} />
         <Route path="/profile" component={Profile} />
         <Route path="/invitations" component={Invitations} />
+        <Route path="/companies" component={Companies} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>

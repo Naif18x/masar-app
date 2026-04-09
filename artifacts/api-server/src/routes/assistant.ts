@@ -1,8 +1,8 @@
 import { Router, Request, Response } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { db } from "@workspace/db";
-import { projectsTable as projects, tasksTable as tasks, usersTable as users, teamsTable as teams } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { projectsTable as projects, tasksTable as tasks, usersTable as users, teamsTable as teams, companiesTable, invitationsTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
 
 export const assistantRouter = Router();
 
@@ -16,15 +16,15 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "create_project",
-      description: "ينشئ مشروعاً جديداً في النظام",
+      description: "Creates a new project / ينشئ مشروعاً جديداً",
       parameters: {
         type: "object",
         properties: {
-          name: { type: "string", description: "اسم المشروع" },
-          description: { type: "string", description: "وصف المشروع" },
-          status: { type: "string", enum: ["active", "completed", "on_hold", "cancelled"], description: "حالة المشروع" },
-          priority: { type: "string", enum: ["low", "medium", "high", "critical"], description: "أولوية المشروع" },
-          progress: { type: "number", description: "نسبة التقدم (0-100)" },
+          name: { type: "string", description: "Project name / اسم المشروع" },
+          description: { type: "string", description: "Description / الوصف" },
+          status: { type: "string", enum: ["active", "completed", "on_hold", "cancelled"] },
+          priority: { type: "string", enum: ["low", "medium", "high", "critical"] },
+          progress: { type: "number", description: "Progress 0-100 / التقدم" },
         },
         required: ["name"],
       },
@@ -34,16 +34,16 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "create_task",
-      description: "ينشئ مهمة جديدة",
+      description: "Creates a new task / ينشئ مهمة جديدة",
       parameters: {
         type: "object",
         properties: {
-          title: { type: "string", description: "عنوان المهمة" },
-          description: { type: "string", description: "وصف المهمة" },
+          title: { type: "string" },
+          description: { type: "string" },
           status: { type: "string", enum: ["todo", "in_progress", "completed", "overdue"] },
           priority: { type: "string", enum: ["low", "medium", "high", "critical"] },
-          projectName: { type: "string", description: "اسم المشروع لإسناد المهمة إليه" },
-          assigneeName: { type: "string", description: "اسم المستخدم لتكليفه بالمهمة" },
+          projectName: { type: "string", description: "Project name to assign to / اسم المشروع" },
+          assigneeName: { type: "string", description: "User name to assign to / اسم المستخدم" },
         },
         required: ["title"],
       },
@@ -53,16 +53,44 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "add_user",
-      description: "يضيف مستخدماً جديداً للنظام",
+      description: "Adds a new user directly to the system / يضيف مستخدماً جديداً",
       parameters: {
         type: "object",
         properties: {
-          name: { type: "string", description: "الاسم الكامل" },
-          email: { type: "string", description: "البريد الإلكتروني" },
-          role: { type: "string", enum: ["manager", "member"], description: "دور المستخدم" },
-          teamName: { type: "string", description: "اسم الفريق للانضمام إليه" },
+          name: { type: "string" },
+          email: { type: "string", description: "Email (optional, auto-generated if omitted) / البريد (اختياري)" },
+          role: { type: "string", enum: ["manager", "member"] },
+          teamName: { type: "string", description: "Team name / اسم الفريق" },
         },
-        required: ["name", "email"],
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "invite_user",
+      description: "Sends an invitation to a user (by name, username, or email) to join the company. Use this when user asks to 'add', 'invite', or 'bring' someone by their name. / يرسل دعوة لمستخدم موجود للانضمام للشركة باسمه أو اسم المستخدم أو البريد",
+      parameters: {
+        type: "object",
+        properties: {
+          nameOrUsernameOrEmail: { type: "string", description: "Person's name, @username, or email / الاسم أو @اسم_المستخدم أو البريد" },
+        },
+        required: ["nameOrUsernameOrEmail"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "create_company",
+      description: "Creates a new company and assigns the current user as owner / ينشئ شركة جديدة ويجعل المستخدم الحالي مالكاً لها",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Company name / اسم الشركة" },
+        },
+        required: ["name"],
       },
     },
   },
@@ -70,12 +98,12 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "create_team",
-      description: "ينشئ فريق عمل جديد",
+      description: "Creates a new team / ينشئ فريق عمل جديد",
       parameters: {
         type: "object",
         properties: {
-          name: { type: "string", description: "اسم الفريق" },
-          description: { type: "string", description: "وصف الفريق" },
+          name: { type: "string" },
+          description: { type: "string" },
         },
         required: ["name"],
       },
@@ -85,11 +113,11 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "update_task_status",
-      description: "يحدث حالة مهمة موجودة",
+      description: "Updates task status / يحدث حالة مهمة",
       parameters: {
         type: "object",
         properties: {
-          taskTitle: { type: "string", description: "عنوان المهمة أو جزء منه" },
+          taskTitle: { type: "string" },
           status: { type: "string", enum: ["todo", "in_progress", "completed", "overdue"] },
         },
         required: ["taskTitle", "status"],
@@ -100,12 +128,12 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "update_project_progress",
-      description: "يحدث نسبة تقدم المشروع",
+      description: "Updates project progress / يحدث نسبة تقدم المشروع",
       parameters: {
         type: "object",
         properties: {
-          projectName: { type: "string", description: "اسم المشروع أو جزء منه" },
-          progress: { type: "number", description: "نسبة التقدم (0-100)" },
+          projectName: { type: "string" },
+          progress: { type: "number" },
         },
         required: ["projectName", "progress"],
       },
@@ -115,7 +143,7 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "list_projects",
-      description: "يعرض قائمة المشاريع",
+      description: "Lists all projects / يعرض المشاريع",
       parameters: { type: "object", properties: {} },
     },
   },
@@ -123,23 +151,43 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
     type: "function",
     function: {
       name: "list_tasks",
-      description: "يعرض قائمة المهام",
-      parameters: { type: "object", properties: {
-        status: { type: "string", enum: ["todo", "in_progress", "completed", "overdue"], description: "تصفية حسب الحالة (اختياري)" },
-      }},
+      description: "Lists tasks / يعرض المهام",
+      parameters: {
+        type: "object",
+        properties: {
+          status: { type: "string", enum: ["todo", "in_progress", "completed", "overdue"] },
+        },
+      },
     },
   },
   {
     type: "function",
     function: {
       name: "list_users",
-      description: "يعرض قائمة المستخدمين",
+      description: "Lists all users in the system / يعرض المستخدمين",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "list_companies",
+      description: "Lists companies owned by or associated with the current user / يعرض الشركات",
       parameters: { type: "object", properties: {} },
     },
   },
 ];
 
-async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
+async function executeTool(
+  name: string,
+  args: Record<string, unknown>,
+  context: { userId: number; companyId: number | null | undefined; lang: string }
+): Promise<string> {
+  const isAr = context.lang !== "en";
+
+  const ok = (msgAr: string, msgEn: string) => isAr ? `✅ ${msgAr}` : `✅ ${msgEn}`;
+  const fail = (msgAr: string, msgEn: string) => isAr ? `❌ ${msgAr}` : `❌ ${msgEn}`;
+
   try {
     if (name === "create_project") {
       const [project] = await db.insert(projects).values({
@@ -149,7 +197,7 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
         priority: (args.priority as "medium") ?? "medium",
         progress: (args.progress as number) ?? 0,
       }).returning();
-      return `✅ تم إنشاء المشروع "${project.name}" بنجاح.`;
+      return ok(`تم إنشاء المشروع "${project.name}" بنجاح.`, `Project "${project.name}" created successfully.`);
     }
 
     if (name === "create_task") {
@@ -157,12 +205,13 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
       let assigneeId: number | null = null;
       if (args.projectName) {
         const allProjects = await db.select().from(projects);
-        const found = allProjects.find(p => p.name.includes(args.projectName as string) || (args.projectName as string).includes(p.name.split(" ")[0]));
+        const found = allProjects.find(p => p.name.toLowerCase().includes((args.projectName as string).toLowerCase()) || (args.projectName as string).toLowerCase().includes(p.name.split(" ")[0].toLowerCase()));
         projectId = found?.id ?? null;
       }
       if (args.assigneeName) {
         const allUsers = await db.select().from(users);
-        const found = allUsers.find(u => u.name.includes(args.assigneeName as string) || (args.assigneeName as string).includes(u.name.split(" ")[0]));
+        const q = (args.assigneeName as string).toLowerCase();
+        const found = allUsers.find(u => u.name.toLowerCase().includes(q) || (u.username ?? "").toLowerCase().includes(q));
         assigneeId = found?.id ?? null;
       }
       const [task] = await db.insert(tasks).values({
@@ -173,23 +222,66 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
         projectId,
         assigneeId,
       }).returning();
-      return `✅ تم إنشاء المهمة "${task.title}" بنجاح.${assigneeId ? " تم التكليف." : ""} ${projectId ? "أُسندت للمشروع." : ""}`;
+      return ok(
+        `تم إنشاء المهمة "${task.title}".${assigneeId ? " تم التكليف." : ""}${projectId ? " أُسندت للمشروع." : ""}`,
+        `Task "${task.title}" created.${assigneeId ? " Assigned." : ""}${projectId ? " Linked to project." : ""}`
+      );
     }
 
     if (name === "add_user") {
       let teamId: number | null = null;
       if (args.teamName) {
         const allTeams = await db.select().from(teams);
-        const found = allTeams.find(t => t.name.includes(args.teamName as string) || (args.teamName as string).includes(t.name.split(" ")[1] ?? t.name));
+        const found = allTeams.find(t => t.name.toLowerCase().includes((args.teamName as string).toLowerCase()));
         teamId = found?.id ?? null;
       }
+      const safeName = (args.name as string).toLowerCase().replace(/\s+/g, ".").replace(/[^a-z0-9.]/g, "");
+      const generatedEmail = args.email ? (args.email as string) : `${safeName}@masar.local`;
       const [user] = await db.insert(users).values({
         name: args.name as string,
-        email: args.email as string,
+        email: generatedEmail,
         role: (args.role as "member") ?? "member",
         teamId,
+        companyId: context.companyId ?? null,
       }).returning();
-      return `✅ تم إضافة المستخدم "${user.name}" بنجاح.${teamId ? " انضم للفريق." : ""}`;
+      return ok(`تم إضافة المستخدم "${user.name}" بنجاح.${teamId ? " انضم للفريق." : ""}`, `User "${user.name}" added.${teamId ? " Joined team." : ""}`);
+    }
+
+    if (name === "invite_user") {
+      if (!context.companyId) {
+        return fail("أنت لست عضواً في أي شركة. أنشئ شركة أولاً.", "You are not part of any company. Create a company first.");
+      }
+      const [co] = await db.select().from(companiesTable).where(eq(companiesTable.id, context.companyId)).limit(1);
+      if (!co || co.ownerId !== context.userId) {
+        return fail("أنت لست مالك الشركة، لا يمكنك إرسال دعوات.", "You are not the company owner. You cannot send invitations.");
+      }
+      const query = (args.nameOrUsernameOrEmail as string).replace(/^@/, "").trim();
+      const allUsers = await db.select().from(users);
+      const target = allUsers.find(u =>
+        u.email === query ||
+        (u.username ?? "").toLowerCase() === query.toLowerCase() ||
+        u.name.toLowerCase().includes(query.toLowerCase())
+      );
+      if (!target) {
+        return fail(`لم يتم العثور على مستخدم بالاسم "${query}". تحقق من الاسم أو البريد الإلكتروني.`, `No user found for "${query}". Check the name or email.`);
+      }
+      if (target.companyId === context.companyId) {
+        return fail(`المستخدم "${target.name}" عضو بالفعل في الشركة.`, `"${target.name}" is already in this company.`);
+      }
+      const existing = await db.select().from(invitationsTable).where(
+        and(eq(invitationsTable.companyId, context.companyId), eq(invitationsTable.invitedEmail, target.email), eq(invitationsTable.status, "pending"))
+      ).limit(1);
+      if (existing.length > 0) {
+        return fail(`تم إرسال دعوة للمستخدم "${target.name}" مسبقاً وهي قيد الانتظار.`, `An invitation for "${target.name}" is already pending.`);
+      }
+      await db.insert(invitationsTable).values({ companyId: context.companyId, invitedByUserId: context.userId, invitedEmail: target.email, status: "pending" });
+      return ok(`تم إرسال دعوة إلى "${target.name}" (${target.email}) للانضمام إلى "${co.name}".`, `Invitation sent to "${target.name}" (${target.email}) to join "${co.name}".`);
+    }
+
+    if (name === "create_company") {
+      const [company] = await db.insert(companiesTable).values({ name: args.name as string, ownerId: context.userId }).returning();
+      await db.update(users).set({ companyId: company.id }).where(eq(users.id, context.userId));
+      return ok(`تم إنشاء الشركة "${company.name}" بنجاح وأصبحت مالكها.`, `Company "${company.name}" created. You are now the owner.`);
     }
 
     if (name === "create_team") {
@@ -197,71 +289,115 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
         name: args.name as string,
         description: (args.description as string) ?? null,
       }).returning();
-      return `✅ تم إنشاء الفريق "${team.name}" بنجاح.`;
+      return ok(`تم إنشاء الفريق "${team.name}" بنجاح.`, `Team "${team.name}" created.`);
     }
 
     if (name === "update_task_status") {
       const allTasks = await db.select().from(tasks);
-      const found = allTasks.find(t => t.title.includes(args.taskTitle as string) || (args.taskTitle as string).includes(t.title.split(" ")[0]));
-      if (!found) return `❌ لم يتم العثور على مهمة بعنوان "${args.taskTitle}".`;
+      const q = (args.taskTitle as string).toLowerCase();
+      const found = allTasks.find(t => t.title.toLowerCase().includes(q) || q.includes(t.title.toLowerCase().split(" ")[0]));
+      if (!found) return fail(`لم يتم العثور على مهمة بعنوان "${args.taskTitle}".`, `No task found matching "${args.taskTitle}".`);
       await db.update(tasks).set({ status: args.status as "todo" }).where(eq(tasks.id, found.id));
-      const statusMap: Record<string, string> = { todo: "قيد الانتظار", in_progress: "جاري", completed: "مكتمل", overdue: "متأخر" };
-      return `✅ تم تحديث حالة مهمة "${found.title}" إلى "${statusMap[args.status as string]}".`;
+      const statusMapAr: Record<string, string> = { todo: "قيد الانتظار", in_progress: "جارية", completed: "مكتملة", overdue: "متأخرة" };
+      const statusMapEn: Record<string, string> = { todo: "To Do", in_progress: "In Progress", completed: "Completed", overdue: "Overdue" };
+      return ok(`تحديث حالة "${found.title}" إلى "${statusMapAr[args.status as string]}".`, `Task "${found.title}" status updated to "${statusMapEn[args.status as string]}".`);
     }
 
     if (name === "update_project_progress") {
       const allProjects = await db.select().from(projects);
-      const found = allProjects.find(p => p.name.includes(args.projectName as string) || (args.projectName as string).includes(p.name.split(" ")[0]));
-      if (!found) return `❌ لم يتم العثور على مشروع باسم "${args.projectName}".`;
+      const q = (args.projectName as string).toLowerCase();
+      const found = allProjects.find(p => p.name.toLowerCase().includes(q) || q.includes(p.name.split(" ")[0].toLowerCase()));
+      if (!found) return fail(`لم يتم العثور على مشروع باسم "${args.projectName}".`, `No project found matching "${args.projectName}".`);
       await db.update(projects).set({ progress: args.progress as number }).where(eq(projects.id, found.id));
-      return `✅ تم تحديث تقدم مشروع "${found.name}" إلى ${args.progress}%.`;
+      return ok(`تم تحديث تقدم "${found.name}" إلى ${args.progress}%.`, `Project "${found.name}" progress updated to ${args.progress}%.`);
     }
 
     if (name === "list_projects") {
       const all = await db.select().from(projects);
-      if (!all.length) return "لا توجد مشاريع حالياً.";
-      return "المشاريع:\n" + all.map(p => `• ${p.name} (${p.status === "active" ? "نشط" : p.status === "completed" ? "مكتمل" : p.status === "on_hold" ? "معلق" : "ملغي"}) - ${p.progress}%`).join("\n");
+      if (!all.length) return isAr ? "لا توجد مشاريع حالياً." : "No projects yet.";
+      const statusAr: Record<string, string> = { active: "نشط", completed: "مكتمل", on_hold: "معلق", cancelled: "ملغي" };
+      const statusEn: Record<string, string> = { active: "Active", completed: "Completed", on_hold: "On Hold", cancelled: "Cancelled" };
+      return (isAr ? "المشاريع:\n" : "Projects:\n") + all.map(p => `• ${p.name} (${isAr ? statusAr[p.status] : statusEn[p.status]}) - ${p.progress}%`).join("\n");
     }
 
     if (name === "list_tasks") {
       let all = await db.select().from(tasks);
       if (args.status) all = all.filter(t => t.status === args.status);
-      if (!all.length) return "لا توجد مهام.";
-      const statusMap: Record<string, string> = { todo: "قيد الانتظار", in_progress: "جاري", completed: "مكتمل", overdue: "متأخر" };
-      return "المهام:\n" + all.map(t => `• ${t.title} (${statusMap[t.status]})`).join("\n");
+      if (!all.length) return isAr ? "لا توجد مهام." : "No tasks found.";
+      const statusAr: Record<string, string> = { todo: "قيد الانتظار", in_progress: "جارية", completed: "مكتملة", overdue: "متأخرة" };
+      const statusEn: Record<string, string> = { todo: "To Do", in_progress: "In Progress", completed: "Completed", overdue: "Overdue" };
+      return (isAr ? "المهام:\n" : "Tasks:\n") + all.map(t => `• ${t.title} (${isAr ? statusAr[t.status] : statusEn[t.status]})`).join("\n");
     }
 
     if (name === "list_users") {
       const all = await db.select().from(users);
-      if (!all.length) return "لا يوجد مستخدمون.";
-      return "المستخدمون:\n" + all.map(u => `• ${u.name} - ${u.role === "manager" ? "مدير" : "عضو"} (${u.email})`).join("\n");
+      if (!all.length) return isAr ? "لا يوجد مستخدمون." : "No users found.";
+      return (isAr ? "المستخدمون:\n" : "Users:\n") + all.map(u => `• ${u.name}${u.username ? ` (@${u.username})` : ""} - ${isAr ? (u.role === "manager" ? "مدير" : "عضو") : (u.role === "manager" ? "Manager" : "Member")} (${u.email})`).join("\n");
     }
 
-    return "❌ أمر غير معروف.";
+    if (name === "list_companies") {
+      const owned = await db.select().from(companiesTable).where(eq(companiesTable.ownerId, context.userId));
+      if (!owned.length) return isAr ? "لا تملك أي شركات. استخدم create_company لإنشاء شركة." : "You don't own any companies yet. Use create_company to create one.";
+      return (isAr ? "شركاتك:\n" : "Your companies:\n") + owned.map(c => `• ${c.name} (ID: ${c.id})`).join("\n");
+    }
+
+    return fail("أمر غير معروف.", "Unknown command.");
   } catch (err: unknown) {
-    return `❌ خطأ: ${err instanceof Error ? err.message : String(err)}`;
+    return fail(`خطأ: ${err instanceof Error ? err.message : String(err)}`, `Error: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
 assistantRouter.post("/", async (req: Request, res: Response) => {
-  const { messages } = req.body as { messages?: ChatMessage[] };
+  const { messages, lang } = req.body as { messages?: ChatMessage[]; lang?: string };
   if (!Array.isArray(messages)) {
     res.status(400).json({ error: "Invalid request" });
     return;
   }
 
+  const userId: number | undefined = req.session?.userId;
+  let companyId: number | null = null;
+  let userName = "المستخدم";
+
+  if (userId) {
+    try {
+      const [u] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (u) {
+        companyId = u.companyId ?? null;
+        userName = u.name;
+      }
+    } catch {}
+  }
+
+  const context = { userId: userId ?? 0, companyId, lang: lang ?? "ar" };
+  const isAr = context.lang !== "en";
+
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
 
-  const systemPrompt = `أنت مساعد ذكي لنظام MASAR لإدارة المشاريع. تتحدث العربية فقط.
-يمكنك:
-- إنشاء مشاريع ومهام وفرق ومستخدمين
-- تحديث حالة المهام ونسبة تقدم المشاريع
-- عرض قوائم المشاريع والمهام والمستخدمين
-- الإجابة على أسئلة حول النظام
+  const companyContext = companyId
+    ? (isAr ? `المستخدم الحالي "${userName}" ينتمي إلى الشركة ذات المعرف ${companyId}.` : `Current user "${userName}" belongs to company ID ${companyId}.`)
+    : (isAr ? `المستخدم الحالي "${userName}" لا ينتمي لأي شركة بعد.` : `Current user "${userName}" is not in a company yet.`);
 
-عندما يطلب المستخدم تنفيذ أمر، استخدم الأدوات المتاحة مباشرة. كن موجزاً ومباشراً.`;
+  const systemPrompt = isAr
+    ? `أنت مساعد ذكي لنظام MASAR لإدارة المشاريع والفرق. تجيب باللغة العربية فقط.
+${companyContext}
+يمكنك:
+- إنشاء مشاريع ومهام وفرق وشركات
+- دعوة مستخدمين موجودين للانضمام للشركة (باسمهم أو اسم المستخدم أو البريد) — استخدم invite_user
+- إضافة مستخدمين جدد مباشرة — استخدم add_user
+- تحديث حالة المهام ونسبة تقدم المشاريع
+- عرض قوائم المشاريع والمهام والمستخدمين والشركات
+عندما يطلب المستخدم إضافة شخص موجود بالاسم، استخدم invite_user. كن موجزاً ومباشراً.`
+    : `You are the MASAR AI assistant for project and team management. Reply in English only.
+${companyContext}
+You can:
+- Create projects, tasks, teams, and companies
+- Invite existing users to join the company by name, username, or email — use invite_user
+- Add brand new users directly — use add_user
+- Update task statuses and project progress
+- List projects, tasks, users, and companies
+When the user asks to add or invite someone by name, use invite_user. Be concise and direct.`;
 
   const chatMessages: Parameters<typeof openai.chat.completions.create>[0]["messages"] = [
     { role: "system", content: systemPrompt },
@@ -274,8 +410,8 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
 
     while (continueLoop) {
       const response = await openai.chat.completions.create({
-        model: "gpt-5.2",
-        max_completion_tokens: 8192,
+        model: "gpt-4.1",
+        max_completion_tokens: 4096,
         messages: [...chatMessages, ...toolResultMessages],
         tools,
         tool_choice: "auto",
@@ -292,7 +428,7 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
             .filter((tc): tc is typeof tc & { type: "function"; function: { name: string; arguments: string } } => tc.type === "function")
             .map(async (tc) => {
               const args = JSON.parse(tc.function.arguments) as Record<string, unknown>;
-              const result = await executeTool(tc.function.name, args);
+              const result = await executeTool(tc.function.name, args, context);
               res.write(`data: ${JSON.stringify({ toolCall: tc.function.name, result })}\n\n`);
               return {
                 role: "tool" as const,
@@ -316,7 +452,8 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
   } catch (err: unknown) {
-    res.write(`data: ${JSON.stringify({ error: "حدث خطأ في الاتصال بالذكاء الاصطناعي" })}\n\n`);
+    const errMsg = isAr ? "حدث خطأ في الاتصال بالذكاء الاصطناعي" : "AI connection error. Please try again.";
+    res.write(`data: ${JSON.stringify({ error: errMsg })}\n\n`);
     res.end();
   }
 });

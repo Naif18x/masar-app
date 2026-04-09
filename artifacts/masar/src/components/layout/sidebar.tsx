@@ -8,6 +8,7 @@ import {
   UserCircle, 
   Bell,
   Mail,
+  Building2,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -50,6 +51,7 @@ export function Sidebar() {
     { href: "/users", label: t("nav.users"), icon: UserCircle },
     { href: "/notifications", label: t("nav.notifications"), icon: Bell, badge: unreadCount },
     { href: "/invitations", label: t("nav.invitations"), icon: Mail, badge: pendingInvites },
+    { href: "/companies", label: t("nav.companies"), icon: Building2 },
   ];
 
   const avatarUrl = user?.avatarUrl ?? `https://i.pravatar.cc/150?u=${user?.email ?? "user"}`;

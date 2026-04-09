@@ -10,6 +10,7 @@ import dashboardRouter from "./dashboard";
 import { assistantRouter } from "./assistant";
 import { authRouter } from "./auth";
 import { invitationsRouter } from "./invitations";
+import { companiesRouter } from "./companies";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(notificationsRouter);
 router.use(commentsRouter);
 router.use(dashboardRouter);
 router.use("/assistant", assistantRouter);
+router.use("/companies", companiesRouter);
 
 export default router;
