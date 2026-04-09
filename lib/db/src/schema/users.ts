@@ -4,10 +4,12 @@ import { z } from "zod";
 
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
+  username: text("username").unique(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash"),
   role: text("role", { enum: ["manager", "member"] }).notNull().default("member"),
+  companyId: integer("company_id"),
   teamId: integer("team_id"),
   avatarUrl: text("avatar_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

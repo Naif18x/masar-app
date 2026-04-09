@@ -3,8 +3,10 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 export interface AuthUser {
   id: number;
   name: string;
+  username?: string | null;
   email: string;
   role: "manager" | "member";
+  companyId?: number | null;
   teamId?: number | null;
   avatarUrl?: string | null;
 }
@@ -13,17 +15,18 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (name: string, username: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  updateProfile: (data: { name?: string; email?: string; avatarUrl?: string }) => Promise<void>;
+  updateProfile: (data: { name?: string; email?: string; avatarUrl?: string; username?: string }) => Promise<void>;
   updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-async function apiFetch(path: string, opts?: RequestInit) {
+export async function apiFetch(path: string, opts?: RequestInit) {
   const res = await fetch(`${BASE}${path}`, {
     ...opts,
     credentials: "include",
@@ -38,11 +41,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const refreshUser = async () => {
+    try {
+      const d = await apiFetch("/api/auth/me") as { user: AuthUser };
+      setUser(d.user);
+    } catch {
+      setUser(null);
+    }
+  };
+
   useEffect(() => {
-    apiFetch("/api/auth/me")
-      .then((d: { user: AuthUser }) => setUser(d.user))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+    refreshUser().finally(() => setLoading(false));
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -53,10 +62,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(d.user);
   };
 
-  const register = async (name: string, email: string, password: string) => {
+  const register = async (name: string, username: string, email: string, password: string) => {
     const d = await apiFetch("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, username, email, password }),
     }) as { user: AuthUser };
     setUser(d.user);
   };
@@ -66,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
-  const updateProfile = async (data: { name?: string; email?: string; avatarUrl?: string }) => {
+  const updateProfile = async (data: { name?: string; email?: string; avatarUrl?: string; username?: string }) => {
     const d = await apiFetch("/api/auth/profile", {
       method: "PATCH",
       body: JSON.stringify(data),
@@ -82,7 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updatePassword }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updatePassword, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

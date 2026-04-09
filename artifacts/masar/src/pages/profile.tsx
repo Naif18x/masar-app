@@ -1,11 +1,11 @@
-import { useState, useRef } from "react";
-import { useAuth } from "@/contexts/auth-context";
+import { useState, useRef, useEffect } from "react";
+import { useAuth, apiFetch } from "@/contexts/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Camera, User, Mail, Lock, CheckCircle } from "lucide-react";
+import { Loader2, Camera, User, Mail, Lock, CheckCircle, AtSign, XCircle } from "lucide-react";
 
 function SuccessBanner({ message }: { message: string }) {
   return (
@@ -30,10 +30,30 @@ export function Profile() {
 
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
+  const [username, setUsername] = useState(user?.username ?? "");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(user?.avatarUrl ?? null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState("");
   const [profileError, setProfileError] = useState("");
+  const [usernameStatus, setUsernameStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
+  const usernameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleUsernameChange = (val: string) => {
+    setUsername(val);
+    const clean = val.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+    if (!clean || clean === user?.username) { setUsernameStatus("idle"); return; }
+    if (clean.length < 3) { setUsernameStatus("invalid"); return; }
+    setUsernameStatus("checking");
+    if (usernameTimer.current) clearTimeout(usernameTimer.current);
+    usernameTimer.current = setTimeout(async () => {
+      try {
+        const d = await apiFetch(`/api/auth/check-username?username=${encodeURIComponent(clean)}`) as { available: boolean };
+        setUsernameStatus(d.available ? "available" : "taken");
+      } catch { setUsernameStatus("idle"); }
+    }, 400);
+  };
+
+  useEffect(() => () => { if (usernameTimer.current) clearTimeout(usernameTimer.current); }, []);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -65,11 +85,13 @@ export function Profile() {
     setProfileError("");
     setProfileSuccess("");
     setProfileLoading(true);
+    if (usernameStatus === "taken") { setProfileError("اسم المستخدم مأخوذ"); setProfileLoading(false); return; }
     try {
       await updateProfile({
         name: name.trim() || undefined,
         email: email.trim() || undefined,
         avatarUrl: avatarPreview ?? undefined,
+        username: username.trim() || undefined,
       });
       setProfileSuccess("تم تحديث الملف الشخصي بنجاح");
     } catch (err) {
@@ -175,7 +197,7 @@ export function Profile() {
 
             <Separator />
 
-            {/* Name & Email */}
+            {/* Name, Username & Email */}
             <div className="grid gap-4">
               <div className="space-y-2">
                 <Label htmlFor="name">الاسم الكامل</Label>
@@ -185,6 +207,29 @@ export function Profile() {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="اسمك الكامل"
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="username" className="flex items-center gap-1">
+                  <AtSign className="h-3.5 w-3.5" />
+                  اسم المستخدم
+                </Label>
+                <div className="relative">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm select-none">@</span>
+                  <Input
+                    id="username"
+                    value={username}
+                    onChange={(e) => handleUsernameChange(e.target.value)}
+                    placeholder="your_username"
+                    dir="ltr"
+                    className="pr-7 text-left"
+                  />
+                </div>
+                <div className="flex justify-end text-xs">
+                  {usernameStatus === "checking" && <span className="text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />جاري التحقق...</span>}
+                  {usernameStatus === "available" && <span className="text-green-600 flex items-center gap-1"><CheckCircle className="h-3 w-3" />متاح</span>}
+                  {usernameStatus === "taken" && <span className="text-destructive flex items-center gap-1"><XCircle className="h-3 w-3" />مأخوذ</span>}
+                  {usernameStatus === "invalid" && <span className="text-muted-foreground">3 أحرف على الأقل (a-z, 0-9, _)</span>}
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">البريد الإلكتروني</Label>

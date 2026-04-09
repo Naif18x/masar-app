@@ -9,11 +9,13 @@ import commentsRouter from "./comments";
 import dashboardRouter from "./dashboard";
 import { assistantRouter } from "./assistant";
 import { authRouter } from "./auth";
+import { invitationsRouter } from "./invitations";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use("/auth", authRouter);
+router.use("/invitations", invitationsRouter);
 router.use(usersRouter);
 router.use(teamsRouter);
 router.use(projectsRouter);

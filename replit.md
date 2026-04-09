@@ -26,6 +26,11 @@ A full-stack Project and Team Management System with:
 - Team management with member assignments
 - User management with role control (manager/member)
 - Notifications center with read/unread tracking
+- Full authentication: login, register (with unique username), session-based
+- Profile customization: name, @username, email, avatar upload, password change
+- Company/Organization system: users belong to a company, company owners invite others
+- Invitations system: send by email or @username, accept/decline, badge in sidebar
+- New users start without a company until they accept an invitation
 
 ## DB Schema Tables
 

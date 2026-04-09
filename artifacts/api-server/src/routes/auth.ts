@@ -47,11 +47,43 @@ authRouter.post("/login", async (req: Request, res: Response) => {
   }
 });
 
-authRouter.post("/register", async (req: Request, res: Response) => {
-  const { name, email, password } = req.body as { name?: string; email?: string; password?: string };
+authRouter.get("/check-username", async (req: Request, res: Response) => {
+  const { username } = req.query as { username?: string };
+  if (!username?.trim()) {
+    res.status(400).json({ error: "اسم المستخدم مطلوب" });
+    return;
+  }
+  const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+  if (clean.length < 3) {
+    res.json({ available: false, reason: "اسم المستخدم يجب أن يكون 3 أحرف على الأقل" });
+    return;
+  }
+  try {
+    const existing = await db.select().from(usersTable).where(eq(usersTable.username, clean)).limit(1);
+    const currentUserId = req.session.userId;
+    const isSelf = existing[0] && existing[0].id === currentUserId;
+    res.json({ available: !existing[0] || isSelf });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});
 
-  if (!name || !email || !password) {
-    res.status(400).json({ error: "الاسم والبريد الإلكتروني وكلمة المرور مطلوبة" });
+authRouter.post("/register", async (req: Request, res: Response) => {
+  const { name, email, password, username } = req.body as {
+    name?: string;
+    email?: string;
+    password?: string;
+    username?: string;
+  };
+
+  if (!name || !email || !password || !username) {
+    res.status(400).json({ error: "الاسم واسم المستخدم والبريد الإلكتروني وكلمة المرور مطلوبة" });
+    return;
+  }
+
+  const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+  if (cleanUsername.length < 3) {
+    res.status(400).json({ error: "اسم المستخدم يجب أن يكون 3 أحرف على الأقل (حروف إنجليزية وأرقام وشرطة سفلية)" });
     return;
   }
 
@@ -61,16 +93,22 @@ authRouter.post("/register", async (req: Request, res: Response) => {
   }
 
   try {
-    const existing = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
-    if (existing[0]) {
+    const [existingEmail] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+    if (existingEmail) {
       res.status(409).json({ error: "البريد الإلكتروني مستخدم بالفعل" });
+      return;
+    }
+
+    const [existingUsername] = await db.select().from(usersTable).where(eq(usersTable.username, cleanUsername)).limit(1);
+    if (existingUsername) {
+      res.status(409).json({ error: "اسم المستخدم مأخوذ، جرب اسماً آخر" });
       return;
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const inserted = await db
       .insert(usersTable)
-      .values({ name, email, role: "member", passwordHash })
+      .values({ name, email, username: cleanUsername, role: "member", passwordHash })
       .returning();
 
     req.session.userId = inserted[0].id;
@@ -93,10 +131,11 @@ authRouter.patch("/profile", async (req: Request, res: Response) => {
     return;
   }
 
-  const { name, email, avatarUrl } = req.body as {
+  const { name, email, avatarUrl, username } = req.body as {
     name?: string;
     email?: string;
     avatarUrl?: string;
+    username?: string;
   };
 
   try {
@@ -112,10 +151,24 @@ authRouter.patch("/profile", async (req: Request, res: Response) => {
       }
     }
 
+    if (username) {
+      const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+      if (cleanUsername.length < 3) {
+        res.status(400).json({ error: "اسم المستخدم يجب أن يكون 3 أحرف على الأقل" });
+        return;
+      }
+      const existing = await db.select().from(usersTable).where(eq(usersTable.username, cleanUsername)).limit(1);
+      if (existing[0] && existing[0].id !== req.session.userId) {
+        res.status(409).json({ error: "اسم المستخدم مأخوذ، جرب اسماً آخر" });
+        return;
+      }
+    }
+
     const updates: Partial<typeof usersTable.$inferInsert> = {};
     if (name?.trim()) updates.name = name.trim();
     if (email?.trim()) updates.email = email.trim();
     if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl || null;
+    if (username?.trim()) updates.username = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
 
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: "لا توجد بيانات للتحديث" });

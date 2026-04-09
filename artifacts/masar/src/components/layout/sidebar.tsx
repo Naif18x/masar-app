@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { 
   LayoutDashboard, 
@@ -7,6 +7,7 @@ import {
   Users, 
   UserCircle, 
   Bell,
+  Mail,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useListNotifications } from "@workspace/api-client-react";
-import { useAuth } from "@/contexts/auth-context";
+import { useAuth, apiFetch } from "@/contexts/auth-context";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function Sidebar() {
@@ -24,8 +25,19 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = React.useState(false);
   const { data: notifications } = useListNotifications();
   const { user, logout } = useAuth();
+  const [pendingInvites, setPendingInvites] = useState(0);
   
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
+
+  useEffect(() => {
+    if (!user) return;
+    apiFetch("/api/invitations/incoming")
+      .then((d: unknown) => {
+        const arr = d as Array<{ status: string }>;
+        setPendingInvites(arr.filter((i) => i.status === "pending").length);
+      })
+      .catch(() => {});
+  }, [user]);
 
   const navItems = [
     { href: "/", label: "لوحة التحكم", icon: LayoutDashboard },
@@ -34,6 +46,7 @@ export function Sidebar() {
     { href: "/teams", label: "الفرق", icon: Users },
     { href: "/users", label: "المستخدمون", icon: UserCircle },
     { href: "/notifications", label: "الإشعارات", icon: Bell, badge: unreadCount },
+    { href: "/invitations", label: "الدعوات", icon: Mail, badge: pendingInvites },
   ];
 
   const avatarUrl = user?.avatarUrl ?? `https://i.pravatar.cc/150?u=${user?.email ?? "user"}`;
@@ -141,7 +154,9 @@ export function Sidebar() {
                 </div>
                 <div className="flex flex-col overflow-hidden flex-1 min-w-0">
                   <span className="text-sm font-medium text-sidebar-foreground truncate group-hover:text-sidebar-primary transition-colors">{user?.name ?? "..."}</span>
-                  <span className="text-xs text-sidebar-foreground/60 truncate">{user?.email ?? ""}</span>
+                  <span className="text-xs text-sidebar-foreground/60 truncate">
+                    {user?.username ? `@${user.username}` : user?.email ?? ""}
+                  </span>
                 </div>
               </Link>
               <Button
