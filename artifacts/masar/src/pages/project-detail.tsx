@@ -28,7 +28,7 @@ export function ProjectDetail() {
 
   if (projectLoading) {
     return (
-      <div className="space-y-6" dir="rtl">
+      <div className="space-y-6">
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-60 w-full" />
@@ -37,11 +37,11 @@ export function ProjectDetail() {
   }
 
   if (!project) {
-    return <div className="text-center py-20 text-muted-foreground" dir="rtl">المشروع غير موجود</div>;
+    return <div className="text-center py-20 text-muted-foreground">المشروع غير موجود</div>;
   }
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" onClick={() => setLocation("/projects")}>
           <ArrowRight className="h-4 w-4" />

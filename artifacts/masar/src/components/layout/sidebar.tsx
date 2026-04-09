@@ -11,13 +11,15 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  LogOut
+  LogOut,
+  Globe
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useListNotifications } from "@workspace/api-client-react";
 import { useAuth, apiFetch } from "@/contexts/auth-context";
+import { useLanguage } from "@/contexts/language-context";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function Sidebar() {
@@ -25,6 +27,7 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = React.useState(false);
   const { data: notifications } = useListNotifications();
   const { user, logout } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const [pendingInvites, setPendingInvites] = useState(0);
   
   const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
@@ -40,20 +43,20 @@ export function Sidebar() {
   }, [user]);
 
   const navItems = [
-    { href: "/", label: "لوحة التحكم", icon: LayoutDashboard },
-    { href: "/projects", label: "المشاريع", icon: FolderKanban },
-    { href: "/tasks", label: "المهام", icon: CheckSquare },
-    { href: "/teams", label: "الفرق", icon: Users },
-    { href: "/users", label: "المستخدمون", icon: UserCircle },
-    { href: "/notifications", label: "الإشعارات", icon: Bell, badge: unreadCount },
-    { href: "/invitations", label: "الدعوات", icon: Mail, badge: pendingInvites },
+    { href: "/", label: t("nav.dashboard"), icon: LayoutDashboard },
+    { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
+    { href: "/tasks", label: t("nav.tasks"), icon: CheckSquare },
+    { href: "/teams", label: t("nav.teams"), icon: Users },
+    { href: "/users", label: t("nav.users"), icon: UserCircle },
+    { href: "/notifications", label: t("nav.notifications"), icon: Bell, badge: unreadCount },
+    { href: "/invitations", label: t("nav.invitations"), icon: Mail, badge: pendingInvites },
   ];
 
   const avatarUrl = user?.avatarUrl ?? `https://i.pravatar.cc/150?u=${user?.email ?? "user"}`;
 
   return (
     <div className={cn(
-      "flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-all duration-300 z-10",
+      "flex flex-col bg-sidebar text-sidebar-foreground border-e border-sidebar-border transition-all duration-300 z-10",
       collapsed ? "w-[72px]" : "w-64"
     )}>
       <div className="h-16 flex items-center justify-between px-4 border-b border-sidebar-border">
@@ -92,10 +95,10 @@ export function Sidebar() {
 
         {!collapsed && (
           <div className="relative mb-6">
-            <Search className="absolute right-2.5 top-2.5 h-4 w-4 text-sidebar-foreground/50" />
+            <Search className={cn("absolute top-2.5 h-4 w-4 text-sidebar-foreground/50", lang === "ar" ? "right-2.5" : "left-2.5")} />
             <Input 
-              placeholder="بحث..." 
-              className="pr-9 bg-sidebar-accent/50 border-sidebar-border text-sidebar-foreground placeholder:text-sidebar-foreground/50 focus-visible:ring-sidebar-ring"
+              placeholder={t("nav.search")}
+              className={cn("bg-sidebar-accent/50 border-sidebar-border text-sidebar-foreground placeholder:text-sidebar-foreground/50 focus-visible:ring-sidebar-ring", lang === "ar" ? "pr-9" : "pl-9")}
             />
           </div>
         )}
@@ -124,7 +127,7 @@ export function Sidebar() {
                     </span>
                   )}
                   {collapsed && item.badge != null && item.badge > 0 && (
-                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-destructive" />
+                    <span className="absolute top-1 end-1 w-2 h-2 rounded-full bg-destructive" />
                   )}
                 </div>
               </Link>
@@ -133,6 +136,59 @@ export function Sidebar() {
         </nav>
       </div>
 
+      {/* Language toggle */}
+      <div className={cn(
+        "px-4 py-2 border-t border-sidebar-border",
+        collapsed ? "flex justify-center" : "flex items-center gap-2"
+      )}>
+        {collapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+                onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+              >
+                <Globe className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              {lang === "ar" ? "English" : "العربية"}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <>
+            <Globe className="h-4 w-4 text-sidebar-foreground/40 flex-shrink-0" />
+            <div className="flex gap-1 flex-1">
+              <button
+                onClick={() => setLang("ar")}
+                className={cn(
+                  "flex-1 text-xs py-1 px-2 rounded transition-colors font-medium",
+                  lang === "ar"
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                )}
+              >
+                العربية
+              </button>
+              <button
+                onClick={() => setLang("en")}
+                className={cn(
+                  "flex-1 text-xs py-1 px-2 rounded transition-colors font-medium",
+                  lang === "en"
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                )}
+              >
+                English
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* User section */}
       <div className="p-4 border-t border-sidebar-border">
         <div className={cn("flex items-center gap-3", collapsed && "justify-center")}>
           {collapsed ? (
@@ -144,7 +200,7 @@ export function Sidebar() {
                   </div>
                 </Link>
               </TooltipTrigger>
-              <TooltipContent side="left">{user?.name ?? ""}</TooltipContent>
+              <TooltipContent side="right">{user?.name ?? ""}</TooltipContent>
             </Tooltip>
           ) : (
             <>
@@ -154,7 +210,7 @@ export function Sidebar() {
                 </div>
                 <div className="flex flex-col overflow-hidden flex-1 min-w-0">
                   <span className="text-sm font-medium text-sidebar-foreground truncate group-hover:text-sidebar-primary transition-colors">{user?.name ?? "..."}</span>
-                  <span className="text-xs text-sidebar-foreground/60 truncate">
+                  <span className="text-xs text-sidebar-foreground/60 truncate" dir="ltr">
                     {user?.username ? `@${user.username}` : user?.email ?? ""}
                   </span>
                 </div>
@@ -164,7 +220,7 @@ export function Sidebar() {
                 size="icon"
                 className="text-sidebar-foreground/60 hover:text-destructive hover:bg-destructive/10 flex-shrink-0"
                 onClick={logout}
-                title="تسجيل الخروج"
+                title={t("auth.logout")}
               >
                 <LogOut className="h-4 w-4" />
               </Button>

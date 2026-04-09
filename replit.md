@@ -32,14 +32,26 @@ A full-stack Project and Team Management System with:
 - Invitations system: send by email or @username, accept/decline, badge in sidebar
 - New users start without a company until they accept an invitation
 
+## Language System
+
+- `artifacts/masar/src/contexts/language-context.tsx` — Full bilingual AR/EN support
+- `useLanguage()` hook provides: `{ lang, setLang, t, dir }` — ~100 translation keys
+- Direction (`rtl`/`ltr`) set globally on `<html>` element; pages must NOT use hardcoded `dir="rtl"`
+- Language persisted in `localStorage` under key `masar_lang`; toggle in sidebar bottom section
+- All pages use `t()` keys — no hardcoded Arabic text in JSX allowed
+
 ## DB Schema Tables
 
-- `users` — Team members with roles (manager/member)
+- `users` — Team members; columns: `username` (unique), `company_id`, `avatar_url`
+- `companies` — Company/organization records
+- `invitations` — Sent invites with status (pending/accepted/declined)
 - `teams` — Organizational teams
 - `projects` — Projects with status, priority, progress
 - `tasks` — Tasks assigned to users/projects
 - `notifications` — User notifications
 - `comments` — Task comments
+
+Note: `companies` and `invitations` tables were created via raw SQL (not drizzle push).
 
 ## Key Commands
 

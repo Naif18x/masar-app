@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useAuth, apiFetch } from "@/contexts/auth-context";
+import { useLanguage } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +27,7 @@ function ErrorBanner({ message }: { message: string }) {
 
 export function Profile() {
   const { user, updateProfile, updatePassword } = useAuth();
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(user?.name ?? "");
@@ -130,9 +132,9 @@ export function Profile() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6" dir="rtl">
+    <div className="max-w-2xl mx-auto space-y-6" >
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">الملف الشخصي</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("profile.title")}</h1>
         <p className="text-muted-foreground text-sm mt-1">إدارة معلومات حسابك الشخصية</p>
       </div>
 
@@ -141,9 +143,9 @@ export function Profile() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <User className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">المعلومات الشخصية</CardTitle>
+            <CardTitle className="text-lg">{t("profile.personal_info")}</CardTitle>
           </div>
-          <CardDescription>تحديث اسمك وبريدك الإلكتروني وصورتك الشخصية</CardDescription>
+          <CardDescription>{t("profile.personal_desc")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleProfileSubmit} className="space-y-6">
@@ -252,7 +254,7 @@ export function Profile() {
               <Button type="submit" disabled={profileLoading}>
                 {profileLoading ? (
                   <><Loader2 className="h-4 w-4 animate-spin ml-2" />جاري الحفظ...</>
-                ) : "حفظ التغييرات"}
+                ) : t("common.save")}
               </Button>
             </div>
           </form>
@@ -264,9 +266,9 @@ export function Profile() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <Lock className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">تغيير كلمة المرور</CardTitle>
+            <CardTitle className="text-lg">{t("profile.change_password")}</CardTitle>
           </div>
-          <CardDescription>تأكد من استخدام كلمة مرور قوية وآمنة</CardDescription>
+          <CardDescription>{t("profile.password_desc")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
@@ -314,7 +316,7 @@ export function Profile() {
               <Button type="submit" disabled={passwordLoading}>
                 {passwordLoading ? (
                   <><Loader2 className="h-4 w-4 animate-spin ml-2" />جاري التغيير...</>
-                ) : "تغيير كلمة المرور"}
+                ) : t("profile.change_password")}
               </Button>
             </div>
           </form>
@@ -326,7 +328,7 @@ export function Profile() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <Mail className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">معلومات الحساب</CardTitle>
+            <CardTitle className="text-lg">{t("profile.account_info")}</CardTitle>
           </div>
         </CardHeader>
         <CardContent>

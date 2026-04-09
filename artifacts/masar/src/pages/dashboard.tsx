@@ -36,7 +36,7 @@ export function Dashboard() {
   ];
 
   return (
-    <div className="space-y-8" dir="rtl">
+    <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-foreground tracking-tight">لوحة التحكم</h1>
         <p className="text-muted-foreground mt-1">نظرة عامة على المشاريع والمهام والأداء</p>

@@ -94,7 +94,7 @@ export function Tasks() {
   const filteredTasks = filterStatus === "all" ? tasks : tasks?.filter(t => t.status === filterStatus);
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-foreground tracking-tight">المهام</h1>
@@ -162,7 +162,7 @@ export function Tasks() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir="rtl">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>إنشاء مهمة جديدة</DialogTitle>
           </DialogHeader>

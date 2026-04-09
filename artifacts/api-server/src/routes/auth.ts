@@ -53,7 +53,7 @@ authRouter.get("/check-username", async (req: Request, res: Response) => {
     res.status(400).json({ error: "اسم المستخدم مطلوب" });
     return;
   }
-  const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const clean = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
   if (clean.length < 3) {
     res.json({ available: false, reason: "اسم المستخدم يجب أن يكون 3 أحرف على الأقل" });
     return;
@@ -81,7 +81,7 @@ authRouter.post("/register", async (req: Request, res: Response) => {
     return;
   }
 
-  const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
   if (cleanUsername.length < 3) {
     res.status(400).json({ error: "اسم المستخدم يجب أن يكون 3 أحرف على الأقل (حروف إنجليزية وأرقام وشرطة سفلية)" });
     return;
@@ -152,7 +152,7 @@ authRouter.patch("/profile", async (req: Request, res: Response) => {
     }
 
     if (username) {
-      const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+      const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
       if (cleanUsername.length < 3) {
         res.status(400).json({ error: "اسم المستخدم يجب أن يكون 3 أحرف على الأقل" });
         return;
@@ -168,7 +168,7 @@ authRouter.patch("/profile", async (req: Request, res: Response) => {
     if (name?.trim()) updates.name = name.trim();
     if (email?.trim()) updates.email = email.trim();
     if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl || null;
-    if (username?.trim()) updates.username = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+    if (username?.trim()) updates.username = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
 
     if (Object.keys(updates).length === 0) {
       res.status(400).json({ error: "لا توجد بيانات للتحديث" });

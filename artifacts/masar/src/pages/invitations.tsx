@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth, apiFetch } from "@/contexts/auth-context";
+import { useLanguage } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -24,14 +25,18 @@ interface OutgoingInvite {
   targetUser: { name: string; username: string | null; avatarUrl: string | null } | null;
 }
 
-const statusLabel: Record<string, { label: string; variant: "default" | "secondary" | "destructive" }> = {
-  pending: { label: "في الانتظار", variant: "secondary" },
-  accepted: { label: "مقبولة", variant: "default" },
-  declined: { label: "مرفوضة", variant: "destructive" },
-};
+function useStatusLabel(t: (k: string) => string) {
+  return (status: string): { label: string; variant: "default" | "secondary" | "destructive" } => ({
+    pending:  { label: t("common.pending"),  variant: "secondary" },
+    accepted: { label: t("common.accepted"), variant: "default" },
+    declined: { label: t("common.declined"), variant: "destructive" },
+  }[status] ?? { label: status, variant: "secondary" as const });
+}
 
 export function Invitations() {
   const { user, refreshUser } = useAuth();
+  const { t } = useLanguage();
+  const getStatusLabel = useStatusLabel(t);
   const [incoming, setIncoming] = useState<IncomingInvite[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingInvite[]>([]);
   const [loadingIncoming, setLoadingIncoming] = useState(true);
@@ -110,10 +115,10 @@ export function Invitations() {
   const pendingIncoming = incoming.filter((i) => i.status === "pending");
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6" dir="rtl">
+    <div className="max-w-3xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">الدعوات</h1>
-        <p className="text-muted-foreground text-sm mt-1">إدارة دعوات الانضمام للشركات وإرسال دعوات للأعضاء</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("invitations.title")}</h1>
+        <p className="text-muted-foreground text-sm mt-1">{t("invitations.subtitle")}</p>
       </div>
 
       {/* Incoming invitations */}
@@ -121,12 +126,12 @@ export function Invitations() {
         <CardHeader>
           <div className="flex items-center gap-2">
             <Mail className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">دعوات واردة</CardTitle>
+            <CardTitle className="text-lg">{t("invitations.incoming_title")}</CardTitle>
             {pendingIncoming.length > 0 && (
               <Badge variant="destructive" className="text-xs">{pendingIncoming.length}</Badge>
             )}
           </div>
-          <CardDescription>دعوات الانضمام إلى الشركات الواردة إليك</CardDescription>
+          <CardDescription>{t("invitations.incoming_desc")}</CardDescription>
         </CardHeader>
         <CardContent>
           {loadingIncoming ? (
@@ -136,12 +141,12 @@ export function Invitations() {
           ) : incoming.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Mail className="h-10 w-10 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">لا توجد دعوات حتى الآن</p>
+              <p className="text-sm">{t("invitations.no_incoming")}</p>
             </div>
           ) : (
             <div className="space-y-3">
               {incoming.map((inv) => {
-                const s = statusLabel[inv.status] ?? { label: inv.status, variant: "secondary" as const };
+                const s = getStatusLabel(inv.status);
                 return (
                   <div key={inv.id} className="flex items-center justify-between p-4 rounded-lg border bg-card gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -166,7 +171,7 @@ export function Invitations() {
                             disabled={actionLoading === inv.id}
                             className="bg-green-600 hover:bg-green-700"
                           >
-                            {actionLoading === inv.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><CheckCircle className="h-4 w-4 ml-1" />قبول</>}
+                            {actionLoading === inv.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><CheckCircle className="h-4 w-4 me-1" />{t("common.accept")}</>}
                           </Button>
                           <Button
                             size="sm"
@@ -175,7 +180,7 @@ export function Invitations() {
                             disabled={actionLoading === inv.id}
                             className="text-destructive hover:text-destructive border-destructive/30"
                           >
-                            {actionLoading === inv.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><XCircle className="h-4 w-4 ml-1" />رفض</>}
+                            {actionLoading === inv.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><XCircle className="h-4 w-4 me-1" />{t("common.decline")}</>}
                           </Button>
                         </>
                       ) : (
@@ -196,21 +201,21 @@ export function Invitations() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Send className="h-5 w-5 text-muted-foreground" />
-              <CardTitle className="text-lg">إرسال دعوة</CardTitle>
+              <CardTitle className="text-lg">{t("invitations.send_title")}</CardTitle>
             </div>
-            <CardDescription>ادعُ شخصاً للانضمام إلى شركتك عن طريق بريده الإلكتروني أو اسم مستخدمه</CardDescription>
+            <CardDescription>{t("invitations.send_desc")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSendInvite} className="flex gap-3">
               <Input
-                placeholder="البريد الإلكتروني أو @اسم_المستخدم"
+                placeholder={t("invitations.send_input")}
                 value={inviteInput}
                 onChange={(e) => setInviteInput(e.target.value)}
                 dir="ltr"
                 className="flex-1 text-left"
               />
               <Button type="submit" disabled={sendLoading || !inviteInput.trim()}>
-                {sendLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-4 w-4 ml-2" />إرسال</>}
+                {sendLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-4 w-4 me-2" />{t("common.send")}</>}
               </Button>
             </form>
             {sendSuccess && (
@@ -233,9 +238,9 @@ export function Invitations() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Users className="h-5 w-5 text-muted-foreground" />
-              <CardTitle className="text-lg">الدعوات المرسلة</CardTitle>
+              <CardTitle className="text-lg">{t("invitations.outgoing_title")}</CardTitle>
             </div>
-            <CardDescription>متابعة حالة الدعوات التي أرسلتها</CardDescription>
+            <CardDescription>{t("invitations.outgoing_desc")}</CardDescription>
           </CardHeader>
           <CardContent>
             {loadingOutgoing ? (
@@ -245,12 +250,12 @@ export function Invitations() {
             ) : outgoing.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Users className="h-10 w-10 mx-auto mb-2 opacity-30" />
-                <p className="text-sm">لم ترسل أي دعوات بعد</p>
+                <p className="text-sm">{t("invitations.no_outgoing")}</p>
               </div>
             ) : (
               <div className="space-y-3">
                 {outgoing.map((inv) => {
-                  const s = statusLabel[inv.status] ?? { label: inv.status, variant: "secondary" as const };
+                  const s = getStatusLabel(inv.status);
                   return (
                     <div key={inv.id} className="flex items-center justify-between p-4 rounded-lg border bg-card gap-3">
                       <div className="flex items-center gap-3 min-w-0">
@@ -289,8 +294,8 @@ export function Invitations() {
         <Card className="border-dashed">
           <CardContent className="py-10 text-center">
             <Building2 className="h-12 w-12 mx-auto mb-3 text-muted-foreground/40" />
-            <p className="font-medium text-muted-foreground">لست منضماً لأي شركة حتى الآن</p>
-            <p className="text-sm text-muted-foreground mt-1">انتظر دعوة من مدير شركة للانضمام إليها</p>
+            <p className="font-medium text-muted-foreground">{t("invitations.no_company")}</p>
+            <p className="text-sm text-muted-foreground mt-1">{t("invitations.no_company_hint")}</p>
           </CardContent>
         </Card>
       )}

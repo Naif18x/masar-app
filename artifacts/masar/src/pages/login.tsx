@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
+import { useLanguage } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,6 +10,7 @@ import { Loader2, LayoutDashboard } from "lucide-react";
 
 export function Login() {
   const { login } = useAuth();
+  const { t } = useLanguage();
   const [, navigate] = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,7 +32,7 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sidebar to-sidebar/80 p-4" dir="rtl">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sidebar to-sidebar/80 p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-sidebar-primary flex items-center justify-center shadow-lg">
@@ -38,34 +40,33 @@ export function Login() {
           </div>
           <div className="text-center">
             <h1 className="text-3xl font-bold text-white tracking-tight">مسار</h1>
-            <p className="text-sidebar-foreground/60 text-sm mt-1">نظام إدارة المشاريع والفرق</p>
+            <p className="text-sidebar-foreground/60 text-sm mt-1">{t("auth.system")}</p>
           </div>
         </div>
 
         <Card className="border-0 shadow-2xl">
           <CardHeader className="pb-4">
-            <CardTitle className="text-xl text-right">تسجيل الدخول</CardTitle>
-            <CardDescription className="text-right">
-              أدخل بياناتك للوصول إلى حسابك
-            </CardDescription>
+            <CardTitle className="text-xl">{t("auth.login")}</CardTitle>
+            <CardDescription>{t("auth.login_subtitle")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email" className="text-right block">البريد الإلكتروني</Label>
+                <Label htmlFor="email">{t("auth.email")}</Label>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="example@company.com"
+                  placeholder={t("auth.email_placeholder")}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   dir="ltr"
                   className="text-left"
+                  autoComplete="email"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="password" className="text-right block">كلمة المرور</Label>
+                <Label htmlFor="password">{t("auth.password")}</Label>
                 <Input
                   id="password"
                   type="password"
@@ -74,33 +75,33 @@ export function Login() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   dir="ltr"
+                  autoComplete="current-password"
                 />
               </div>
 
               {error && (
-                <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-lg text-right border border-destructive/20">
+                <div className="bg-destructive/10 text-destructive text-sm p-3 rounded-lg border border-destructive/20">
                   {error}
                 </div>
               )}
 
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? (
-                  <><Loader2 className="h-4 w-4 animate-spin ml-2" />جاري التحقق...</>
-                ) : "دخول"}
+                  <><Loader2 className="h-4 w-4 animate-spin me-2" />{t("auth.signing_in")}</>
+                ) : t("auth.login")}
               </Button>
             </form>
 
             <div className="mt-4 text-center text-sm text-muted-foreground">
-              ليس لديك حساب؟{" "}
+              {t("auth.no_account")}{" "}
               <Link href="/register" className="text-sidebar-primary font-medium hover:underline">
-                إنشاء حساب جديد
+                {t("auth.create_account")}
               </Link>
             </div>
 
-            <div className="mt-4 p-3 bg-muted rounded-lg text-xs text-muted-foreground text-right">
-              <p className="font-medium mb-1">حساب تجريبي:</p>
-              <p>البريد: salman@masar.sa</p>
-              <p>كلمة المرور: masar123</p>
+            <div className="mt-4 p-3 bg-muted rounded-lg text-xs text-muted-foreground">
+              <p className="font-medium mb-1">{t("auth.demo_account")}</p>
+              <p dir="ltr" className="text-left">salman@masar.sa / masar123</p>
             </div>
           </CardContent>
         </Card>

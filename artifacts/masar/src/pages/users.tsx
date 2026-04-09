@@ -73,7 +73,7 @@ export function Users() {
   const getTeamName = (teamId: number | null | undefined) => teams?.find(t => t.id === teamId)?.name ?? "—";
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-foreground tracking-tight">المستخدمون</h1>
@@ -126,7 +126,7 @@ export function Users() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir="rtl">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>إضافة مستخدم جديد</DialogTitle>
           </DialogHeader>

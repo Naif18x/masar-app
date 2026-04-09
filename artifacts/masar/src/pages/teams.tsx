@@ -63,7 +63,7 @@ export function Teams() {
   const getTeamMembers = (teamId: number) => users?.filter(u => u.teamId === teamId) ?? [];
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-foreground tracking-tight">الفرق</h1>
@@ -130,7 +130,7 @@ export function Teams() {
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir="rtl">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>إنشاء فريق جديد</DialogTitle>
           </DialogHeader>

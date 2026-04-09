@@ -19,6 +19,7 @@ import { ChatWidget } from "@/components/assistant/chat-widget";
 import { Login } from "@/pages/login";
 import { Register } from "@/pages/register";
 import { AuthProvider, useAuth } from "@/contexts/auth-context";
+import { LanguageProvider } from "@/contexts/language-context";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient();
@@ -103,15 +104,17 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <AuthProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-            <AuthenticatedChatWidget />
-          </WouterRouter>
-          <Toaster />
-        </AuthProvider>
-      </TooltipProvider>
+      <LanguageProvider>
+        <TooltipProvider>
+          <AuthProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+              <AuthenticatedChatWidget />
+            </WouterRouter>
+            <Toaster />
+          </AuthProvider>
+        </TooltipProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }
