@@ -122,7 +122,7 @@ export function ChatWidget() {
   };
 
   return (
-    <div className="fixed bottom-6 left-6 z-50 flex flex-col items-end gap-3" dir="rtl">
+    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3" dir="ltr">
       {open && (
         <Card className="w-[360px] sm:w-[420px] h-[560px] flex flex-col shadow-2xl border-border overflow-hidden">
           {/* Header */}
