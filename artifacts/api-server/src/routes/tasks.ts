@@ -16,6 +16,14 @@ import {
 
 const router: IRouter = Router();
 
+async function recalcProjectProgress(projectId: number) {
+  const allTasks = await db.select().from(tasksTable).where(eq(tasksTable.projectId, projectId));
+  if (allTasks.length === 0) return;
+  const doneCount = allTasks.filter(t => t.status === "completed").length;
+  const progress = Math.round((doneCount / allTasks.length) * 100);
+  await db.update(projectsTable).set({ progress }).where(eq(projectsTable.id, projectId));
+}
+
 router.get("/tasks", async (req, res): Promise<void> => {
   const { assigneeId, projectId, reviewQueue } = req.query;
 
@@ -38,6 +46,9 @@ router.post("/tasks", async (req, res): Promise<void> => {
     return;
   }
   const [task] = await db.insert(tasksTable).values(parsed.data).returning();
+  if (task.projectId) {
+    await recalcProjectProgress(task.projectId);
+  }
   res.status(201).json(GetTaskResponse.parse(task));
 });
 
@@ -71,6 +82,9 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Task not found" });
     return;
   }
+  if (task.projectId && parsed.data.status !== undefined) {
+    await recalcProjectProgress(task.projectId);
+  }
   res.json(UpdateTaskResponse.parse(task));
 });
 
@@ -85,9 +99,15 @@ router.post("/tasks/:id/review", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+
+  const updateData: Record<string, unknown> = { reviewStatus: parsed.data.reviewStatus };
+  if (parsed.data.reviewStatus === "rejected") {
+    updateData.status = "in_progress";
+  }
+
   const [task] = await db
     .update(tasksTable)
-    .set({ reviewStatus: parsed.data.reviewStatus })
+    .set(updateData)
     .where(eq(tasksTable.id, params.data.id))
     .returning();
   if (!task) {
@@ -95,12 +115,7 @@ router.post("/tasks/:id/review", async (req, res): Promise<void> => {
     return;
   }
   if (task.projectId) {
-    const allTasks = await db.select().from(tasksTable).where(eq(tasksTable.projectId, task.projectId));
-    if (allTasks.length > 0) {
-      const doneCount = allTasks.filter(t => t.reviewStatus === "approved").length;
-      const progress = Math.round((doneCount / allTasks.length) * 100);
-      await db.update(projectsTable).set({ progress }).where(eq(projectsTable.id, task.projectId));
-    }
+    await recalcProjectProgress(task.projectId);
   }
   res.json(GetTaskResponse.parse(task));
 });
@@ -115,6 +130,9 @@ router.delete("/tasks/:id", async (req, res): Promise<void> => {
   if (!task) {
     res.status(404).json({ error: "Task not found" });
     return;
+  }
+  if (task.projectId) {
+    await recalcProjectProgress(task.projectId);
   }
   res.sendStatus(204);
 });

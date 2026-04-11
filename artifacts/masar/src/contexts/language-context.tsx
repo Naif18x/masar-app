@@ -414,6 +414,14 @@ const translations: Record<string, Record<Lang, string>> = {
   "projects.change_status":     { ar: "تغيير حالة المشروع",       en: "Change Project Status" },
   "projects.status_changed":    { ar: "تم تغيير حالة المشروع",    en: "Project status changed" },
 
+  // Task completion dialog
+  "tasks.mark_complete":          { ar: "تأكيد الإنجاز",             en: "Mark Complete" },
+  "tasks.complete_dialog_title":  { ar: "تأكيد إتمام المهمة",         en: "Confirm Task Completion" },
+  "tasks.complete_dialog_desc":   { ar: "أضف رابط إثبات العمل (اختياري) ثم أكد الإتمام.", en: "Optionally add a proof attachment URL, then confirm completion." },
+  "tasks.proof_url":              { ar: "رابط إثبات العمل",           en: "Proof Attachment URL" },
+  "tasks.completed_success":      { ar: "تم تحديد المهمة كمكتملة",   en: "Task marked as complete" },
+  "tasks.undo_complete":          { ar: "إلغاء الإنجاز",              en: "Undo Completion" },
+
   // Nav
   "nav.review_queue":   { ar: "قائمة المراجعة", en: "Review Queue" },
 };

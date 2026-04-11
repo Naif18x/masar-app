@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useParams, useLocation } from "wouter";
 import {
-  useGetProject, useListProjectTasks, useCreateTask, useUpdateProject,
+  useGetProject, useListProjectTasks, useCreateTask, useUpdateProject, useUpdateTask,
   getGetProjectQueryKey, getListProjectTasksQueryKey, getListProjectsQueryKey
 } from "@workspace/api-client-react";
+import type { Task } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowRight, ArrowLeft, CheckSquare, Plus, Settings2, Link } from "lucide-react";
+import { ArrowRight, ArrowLeft, CheckSquare, Plus, Settings2, Link, CheckCircle2, Circle, Send } from "lucide-react";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
 import { useAuth } from "@/contexts/auth-context";
@@ -55,6 +56,10 @@ export function ProjectDetail() {
   const [changeStatusOpen, setChangeStatusOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<string>("");
 
+  const [completeDialogTask, setCompleteDialogTask] = useState<Task | null>(null);
+  const [proofUrl, setProofUrl] = useState("");
+  const [completing, setCompleting] = useState(false);
+
   const statusLabels: Record<string, string> = {
     active: t("projects.status_active"),
     completed: t("projects.status_completed"),
@@ -83,11 +88,18 @@ export function ProjectDetail() {
   const { data: users } = useListUsers();
   const createTask = useCreateTask();
   const updateProject = useUpdateProject();
+  const updateTask = useUpdateTask();
 
   const form = useForm<AddTaskForm>({
     resolver: zodResolver(addTaskSchema),
     defaultValues: { title: "", description: "", priority: "medium", attachmentUrl: "" },
   });
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getListProjectTasksQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+  };
 
   const onAddTask = (values: AddTaskForm) => {
     createTask.mutate(
@@ -104,7 +116,7 @@ export function ProjectDetail() {
       },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListProjectTasksQueryKey(projectId) });
+          invalidateAll();
           setAddTaskOpen(false);
           form.reset();
           toast({ title: t("projects.task_added") });
@@ -120,10 +132,65 @@ export function ProjectDetail() {
       { id: projectId, data: { status: newStatus as "active" | "completed" | "on_hold" | "cancelled" } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
-          queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+          invalidateAll();
           setChangeStatusOpen(false);
           toast({ title: t("projects.status_changed") });
+        },
+      }
+    );
+  };
+
+  const openCompleteDialog = (task: Task) => {
+    setCompleteDialogTask(task);
+    setProofUrl(task.attachmentUrl ?? "");
+  };
+
+  const handleConfirmComplete = () => {
+    if (!completeDialogTask) return;
+    setCompleting(true);
+    updateTask.mutate(
+      {
+        id: completeDialogTask.id,
+        data: {
+          status: "completed",
+          ...(proofUrl ? { attachmentUrl: proofUrl } : {}),
+        },
+      },
+      {
+        onSuccess: () => {
+          invalidateAll();
+          toast({ title: t("tasks.completed_success") });
+          setCompleteDialogTask(null);
+          setProofUrl("");
+          setCompleting(false);
+        },
+        onError: () => {
+          toast({ title: t("tasks.create_error"), variant: "destructive" });
+          setCompleting(false);
+        },
+      }
+    );
+  };
+
+  const handleUndoComplete = (taskId: number) => {
+    updateTask.mutate(
+      { id: taskId, data: { status: "in_progress", reviewStatus: null } },
+      {
+        onSuccess: () => {
+          invalidateAll();
+          toast({ title: t("tasks.undo_complete") });
+        },
+      }
+    );
+  };
+
+  const handleSubmitReview = (taskId: number) => {
+    updateTask.mutate(
+      { id: taskId, data: { reviewStatus: "pending" } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListProjectTasksQueryKey(projectId) });
+          toast({ title: t("tasks.submitted") });
         },
       }
     );
@@ -228,10 +295,30 @@ export function ProjectDetail() {
             <div className="space-y-2">
               {tasks.map((task) => {
                 const assignee = users?.find(u => u.id === task.assigneeId);
+                const isCompleted = task.status === "completed";
+                const isMyTask = task.assigneeId === user?.id;
+                const canToggle = isMyTask || isManager;
+                const canSubmitReview = isMyTask && isCompleted && (!task.reviewStatus || task.reviewStatus === "rejected");
+
                 return (
-                  <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30" data-testid={`task-item-${task.id}`}>
+                  <div key={task.id} className="flex items-center gap-3 p-3 rounded-lg border border-border bg-muted/30" data-testid={`task-item-${task.id}`}>
+                    {/* Completion toggle */}
+                    <button
+                      type="button"
+                      className="flex-shrink-0 transition-colors"
+                      onClick={() => canToggle && (isCompleted ? handleUndoComplete(task.id) : openCompleteDialog(task))}
+                      disabled={!canToggle}
+                      title={isCompleted ? t("tasks.undo_complete") : t("tasks.mark_complete")}
+                      data-testid={`checkbox-complete-${task.id}`}
+                    >
+                      {isCompleted
+                        ? <CheckCircle2 className="h-5 w-5 text-green-500" />
+                        : <Circle className="h-5 w-5 text-muted-foreground/40 hover:text-primary transition-colors" />
+                      }
+                    </button>
+
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground">{task.title}</p>
+                      <p className={`text-sm font-medium ${isCompleted ? "line-through text-muted-foreground" : "text-foreground"}`}>{task.title}</p>
                       <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                         {assignee && <span className="text-xs text-muted-foreground">{assignee.name}</span>}
                         {task.dueDate && <span className="text-xs text-muted-foreground">{t("tasks.due_label_short")}: {format(new Date(task.dueDate), "dd/MM/yyyy")}</span>}
@@ -242,6 +329,7 @@ export function ProjectDetail() {
                         )}
                       </div>
                     </div>
+
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${taskStatusColors[task.status]}`}>
                         {taskStatusLabels[task.status]}
@@ -257,6 +345,18 @@ export function ProjectDetail() {
                             : t("review.pending")}
                         </span>
                       )}
+                      {canSubmitReview && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs text-primary border-primary/40"
+                          onClick={() => handleSubmitReview(task.id)}
+                          data-testid={`button-submit-review-${task.id}`}
+                        >
+                          <Send className="h-3 w-3 me-1" />
+                          {t("tasks.submit_review")}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
@@ -267,6 +367,42 @@ export function ProjectDetail() {
           )}
         </CardContent>
       </Card>
+
+      {/* Mark Complete Dialog */}
+      <Dialog open={!!completeDialogTask} onOpenChange={(o) => { if (!o) { setCompleteDialogTask(null); setProofUrl(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("tasks.complete_dialog_title")}</DialogTitle>
+            <DialogDescription>{t("tasks.complete_dialog_desc")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            {completeDialogTask && (
+              <div className="p-3 rounded-lg bg-muted/50 border border-border">
+                <p className="text-sm font-medium text-foreground">{completeDialogTask.title}</p>
+                {completeDialogTask.description && <p className="text-xs text-muted-foreground mt-1">{completeDialogTask.description}</p>}
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">{t("tasks.proof_url")}</label>
+              <Input
+                value={proofUrl}
+                onChange={e => setProofUrl(e.target.value)}
+                placeholder={t("tasks.attachment_hint")}
+                data-testid="input-proof-url"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setCompleteDialogTask(null); setProofUrl(""); }}>
+              {t("common.cancel")}
+            </Button>
+            <Button onClick={handleConfirmComplete} disabled={completing} data-testid="button-confirm-complete">
+              <CheckCircle2 className="h-4 w-4 me-1.5" />
+              {completing ? t("common.saving") : t("tasks.mark_complete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Task Dialog */}
       <Dialog open={addTaskOpen} onOpenChange={setAddTaskOpen}>
