@@ -342,6 +342,29 @@ const translations: Record<string, Record<Lang, string>> = {
   "companies.owned_by":        { ar: "الشركات التي أملكها",         en: "Companies I Own" },
   "companies.member_badge":    { ar: "عضو",                          en: "Member" },
   "companies.no_member_hint":  { ar: "اقبل دعوة للانضمام إلى شركة", en: "Accept an invitation to join a company" },
+
+  // Teams - manage members
+  "teams.manage_members":  { ar: "إدارة الأعضاء",          en: "Manage Members" },
+  "teams.manage_title":    { ar: "إدارة أعضاء الفريق",     en: "Manage Team Members" },
+  "teams.add_member":      { ar: "إضافة عضو",              en: "Add Member" },
+  "teams.remove_member":   { ar: "إزالة",                  en: "Remove" },
+  "teams.select_member":   { ar: "اختر عضو للإضافة",      en: "Select a member to add" },
+  "teams.member_added":    { ar: "تم إضافة العضو للفريق", en: "Member added to team" },
+  "teams.member_removed":  { ar: "تم إزالة العضو من الفريق", en: "Member removed from team" },
+  "teams.current_members": { ar: "الأعضاء الحاليون",      en: "Current Members" },
+  "teams.add_existing":    { ar: "إضافة عضو موجود",        en: "Add Existing User" },
+
+  // Project detail
+  "projects.detail_subtitle":  { ar: "تفاصيل المشروع ومهامه",    en: "Project details and tasks" },
+  "projects.info_title":       { ar: "معلومات المشروع",           en: "Project Information" },
+  "projects.tasks_title":      { ar: "مهام المشروع",              en: "Project Tasks" },
+  "projects.no_tasks":         { ar: "لا توجد مهام في هذا المشروع", en: "No tasks in this project" },
+  "projects.start_date":       { ar: "تاريخ البداية",             en: "Start Date" },
+  "projects.not_found":        { ar: "المشروع غير موجود",         en: "Project not found" },
+  "tasks.due_label_short":     { ar: "الموعد",                    en: "Due" },
+
+  // Dashboard shortcuts
+  "dashboard.click_to_view":   { ar: "انقر للعرض",               en: "Click to view" },
 };
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {

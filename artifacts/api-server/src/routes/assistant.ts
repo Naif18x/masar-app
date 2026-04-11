@@ -224,15 +224,22 @@ const tools: Parameters<typeof openai.chat.completions.create>[0]["tools"] = [
 async function executeTool(
   name: string,
   args: Record<string, unknown>,
-  context: { userId: number; companyId: number | null | undefined; lang: string }
+  context: { userId: number; companyId: number | null | undefined; lang: string; userRole: string; userPermissions: string[] }
 ): Promise<string> {
   const isAr = context.lang !== "en";
+  const isManager = context.userRole === "manager";
+  const hasPerm = (p: string) => isManager || context.userPermissions.includes(p);
 
   const ok = (msgAr: string, msgEn: string) => isAr ? `✅ ${msgAr}` : `✅ ${msgEn}`;
   const fail = (msgAr: string, msgEn: string) => isAr ? `❌ ${msgAr}` : `❌ ${msgEn}`;
+  const denied = () => fail(
+    "ليس لديك صلاحية لتنفيذ هذا الإجراء. تواصل مع المدير لمنحك الصلاحية اللازمة.",
+    "You don't have permission to perform this action. Contact your manager to grant you the necessary permission."
+  );
 
   try {
     if (name === "create_project") {
+      if (!hasPerm("create_projects")) return denied();
       const [project] = await db.insert(projects).values({
         name: args.name as string,
         description: (args.description as string) ?? null,
@@ -244,6 +251,7 @@ async function executeTool(
     }
 
     if (name === "create_task") {
+      if (!hasPerm("create_tasks")) return denied();
       let projectId: number | null = null;
       let assigneeId: number | null = null;
       if (args.projectName) {
@@ -272,6 +280,7 @@ async function executeTool(
     }
 
     if (name === "add_user") {
+      if (!isManager) return denied();
       let teamId: number | null = null;
       if (args.teamName) {
         const allTeams = await db.select().from(teams);
@@ -283,7 +292,7 @@ async function executeTool(
       const [user] = await db.insert(users).values({
         name: args.name as string,
         email: generatedEmail,
-        role: (args.role as "member") ?? "member",
+        role: "member",
         teamId,
         companyId: context.companyId ?? null,
       }).returning();
@@ -328,6 +337,7 @@ async function executeTool(
     }
 
     if (name === "create_team") {
+      if (!hasPerm("manage_teams")) return denied();
       const [team] = await db.insert(teams).values({
         name: args.name as string,
         description: (args.description as string) ?? null,
@@ -347,6 +357,7 @@ async function executeTool(
     }
 
     if (name === "update_project_progress") {
+      if (!hasPerm("manage_company") && !hasPerm("create_projects")) return denied();
       const allProjects = await db.select().from(projects);
       const q = (args.projectName as string).toLowerCase();
       const found = allProjects.find(p => p.name.toLowerCase().includes(q) || q.includes(p.name.split(" ")[0].toLowerCase()));
@@ -385,6 +396,7 @@ async function executeTool(
     }
 
     if (name === "create_role") {
+      if (!hasPerm("manage_roles")) return denied();
       const permissions = ((args.permissions as string[]) ?? []).filter(p => ALL_PERMISSIONS.includes(p as typeof ALL_PERMISSIONS[number]));
       const [role] = await db.insert(rolesTable).values({
         name: args.name as string,
@@ -407,6 +419,7 @@ async function executeTool(
     }
 
     if (name === "assign_role") {
+      if (!hasPerm("manage_roles")) return denied();
       const allUsers = await db.select().from(users);
       const q = (args.userName as string).toLowerCase();
       const target = allUsers.find(u => u.name.toLowerCase().includes(q) || (u.username ?? "").toLowerCase() === q);
@@ -439,6 +452,8 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
   const userId: number | undefined = req.session?.userId;
   let companyId: number | null = null;
   let userName = "المستخدم";
+  let userRole = "member";
+  let userPermissions: string[] = [];
 
   if (userId) {
     try {
@@ -446,11 +461,18 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
       if (u) {
         companyId = u.companyId ?? null;
         userName = u.name;
+        userRole = u.role ?? "member";
+        if (u.role === "manager") {
+          userPermissions = [...ALL_PERMISSIONS];
+        } else if (u.customRoleId) {
+          const [cr] = await db.select().from(rolesTable).where(eq(rolesTable.id, u.customRoleId)).limit(1);
+          userPermissions = cr?.permissions ? cr.permissions.split(",").filter(Boolean) : [];
+        }
       }
     } catch {}
   }
 
-  const context = { userId: userId ?? 0, companyId, lang: lang ?? "ar" };
+  const context = { userId: userId ?? 0, companyId, lang: lang ?? "ar", userRole, userPermissions };
   const isAr = context.lang !== "en";
 
   res.setHeader("Content-Type", "text/event-stream");
@@ -461,30 +483,50 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
     ? (isAr ? `المستخدم الحالي "${userName}" ينتمي إلى الشركة ذات المعرف ${companyId}.` : `Current user "${userName}" belongs to company ID ${companyId}.`)
     : (isAr ? `المستخدم الحالي "${userName}" لا ينتمي لأي شركة بعد.` : `Current user "${userName}" is not in a company yet.`);
 
+  const roleLabel = isAr
+    ? (userRole === "manager" ? "مدير عام (لديه كامل الصلاحيات)" : `عضو — صلاحياته: ${userPermissions.length > 0 ? userPermissions.join(", ") : "لا صلاحيات إدارية"}`)
+    : (userRole === "manager" ? "Admin/Manager (has all permissions)" : `Member — permissions: ${userPermissions.length > 0 ? userPermissions.join(", ") : "no admin permissions"}`);
+
   const systemPrompt = isAr
     ? `أنت مساعد ذكي لنظام MASAR لإدارة المشاريع والفرق. تجيب باللغة العربية فقط.
 ${companyContext}
+دور المستخدم الحالي: ${roleLabel}
+
+هيكل الصلاحيات:
+- المدير العام: لديه كامل الصلاحيات وقادر على كل الإجراءات
+- مدير المشروع (دور مخصص): صلاحياته محددة بما تم تعيينه له
+- العضو العادي: لا يمكنه إنشاء مشاريع أو فرق أو أدوار أو إضافة مستخدمين
+
+مهم: تحقق دائماً من صلاحيات المستخدم قبل تنفيذ أي إجراء حساس. إذا طلب المستخدم شيئاً خارج صلاحياته، أخبره بذلك بوضوح.
+
 يمكنك:
-- إنشاء مشاريع ومهام وفرق وشركات
-- دعوة مستخدمين موجودين للانضمام للشركة — استخدم invite_user
-- إضافة مستخدمين جدد — استخدم add_user
-- إنشاء أدوار مخصصة بصلاحيات محددة — استخدم create_role
-- تعيين دور لمستخدم — استخدم assign_role
+- إنشاء مشاريع ومهام وفرق وشركات (حسب الصلاحيات)
+- دعوة مستخدمين موجودين للانضمام للشركة — invite_user
+- إضافة مستخدمين جدد (للمدير فقط) — add_user
+- إنشاء أدوار مخصصة — create_role (يتطلب manage_roles)
+- تعيين دور لمستخدم — assign_role (يتطلب manage_roles)
 - تحديث حالة المهام ونسبة تقدم المشاريع
 - عرض قوائم المشاريع والمهام والمستخدمين والشركات والأدوار
-الصلاحيات المتاحة: manage_teams, manage_users, create_projects, delete_projects, create_tasks, delete_tasks, manage_roles, manage_company, view_analytics
 كن موجزاً ومباشراً.`
     : `You are the MASAR AI assistant for project and team management. Reply in English only.
 ${companyContext}
+Current user role: ${roleLabel}
+
+Permission hierarchy:
+- Admin/Manager: has all permissions, can perform any action
+- Project Manager (custom role): limited to assigned permissions only
+- Regular Member: cannot create projects, teams, roles, or add users
+
+Important: Always respect the user's role and permissions. If they request something outside their permissions, clearly explain what they cannot do and why.
+
 You can:
-- Create projects, tasks, teams, and companies
-- Invite existing users to join the company — use invite_user
-- Add brand new users — use add_user
-- Create custom roles with specific permissions — use create_role
-- Assign roles to users — use assign_role
+- Create projects, tasks, teams, companies (subject to permissions)
+- Invite existing users to join the company — invite_user
+- Add brand new users (Admin only) — add_user
+- Create custom roles — create_role (requires manage_roles)
+- Assign roles to users — assign_role (requires manage_roles)
 - Update task statuses and project progress
 - List projects, tasks, users, companies, and roles
-Available permissions: manage_teams, manage_users, create_projects, delete_projects, create_tasks, delete_tasks, manage_roles, manage_company, view_analytics
 Be concise and direct.`;
 
   const chatMessages: Parameters<typeof openai.chat.completions.create>[0]["messages"] = [

@@ -28,6 +28,10 @@ A full-stack Project and Team Management System with:
 - **Roles & Permissions system**: managers can create custom roles (Roles tab in Users page) with permissions: manage_teams, manage_users, create_projects, delete_projects, create_tasks, delete_tasks, manage_roles, manage_company, view_analytics
 - Custom roles assignable to individual users via Shield icon on user card
 - `useAuth().hasPermission(perm)` checks role; managers always have all permissions
+- **Dashboard shortcuts**: all 4 stat cards are clickable links (Projects→/projects, Tasks→/tasks, Overdue→/tasks, Teams→/teams) with hover effects
+- **Teams — manage members**: UserPlus button on each team card opens a dialog to add/remove members at any time (members optional at creation)
+- **AI RBAC enforcement**: AI checks `userRole` and `userPermissions` from session; members blocked from create_project, create_team, add_user, create_role, assign_role; read operations (list_*) remain open to all
+- **Project detail**: fully bilingual using t() keys; back arrow direction adapts to language
 - Notifications center with read/unread tracking
 - Full authentication: login, register (with unique username), session-based
 - Profile customization: name, @username, email, avatar upload, password change

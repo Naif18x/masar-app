@@ -6,11 +6,13 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveCo
 import { FolderKanban, CheckSquare, Users, Clock, TrendingUp, Activity } from "lucide-react";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
+import { useLocation } from "wouter";
 
 const COLORS = ["hsl(185,85%,35%)", "hsl(220,80%,55%)", "hsl(142,60%,50%)", "hsl(0,75%,60%)"];
 
 export function Dashboard() {
   const { t } = useLanguage();
+  const [, navigate] = useLocation();
   const { data: summary, isLoading: summaryLoading } = useGetDashboardSummary();
   const { data: activity, isLoading: activityLoading } = useGetRecentActivity();
   const { data: performance, isLoading: perfLoading } = useGetTeamPerformance();
@@ -30,10 +32,10 @@ export function Dashboard() {
   })) ?? [];
 
   const statCards = [
-    { label: t("dashboard.total_projects"), value: summary?.totalProjects ?? 0, sub: `${summary?.activeProjects ?? 0} ${t("projects.active")}`, icon: FolderKanban, color: "text-primary" },
-    { label: t("dashboard.total_tasks"),    value: summary?.totalTasks ?? 0,    sub: `${summary?.completedTasks ?? 0} ${t("dashboard.completed")}`, icon: CheckSquare, color: "text-green-600" },
-    { label: t("dashboard.overdue_tasks"), value: summary?.overdueTasks ?? 0,  sub: t("dashboard.needs_attention"), icon: Clock, color: "text-destructive" },
-    { label: t("dashboard.team_members"),  value: summary?.totalTeamMembers ?? 0, sub: `${summary?.totalTeams ?? 0} ${t("common.team")}`, icon: Users, color: "text-blue-500" },
+    { label: t("dashboard.total_projects"), value: summary?.totalProjects ?? 0, sub: `${summary?.activeProjects ?? 0} ${t("projects.active")}`, icon: FolderKanban, color: "text-primary", href: "/projects" },
+    { label: t("dashboard.total_tasks"),    value: summary?.totalTasks ?? 0,    sub: `${summary?.completedTasks ?? 0} ${t("dashboard.completed")}`, icon: CheckSquare, color: "text-green-600", href: "/tasks" },
+    { label: t("dashboard.overdue_tasks"), value: summary?.overdueTasks ?? 0,  sub: t("dashboard.needs_attention"), icon: Clock, color: "text-destructive", href: "/tasks" },
+    { label: t("dashboard.team_members"),  value: summary?.totalTeamMembers ?? 0, sub: `${summary?.totalTeams ?? 0} ${t("common.team")}`, icon: Users, color: "text-blue-500", href: "/teams" },
   ];
 
   return (
@@ -46,7 +48,12 @@ export function Dashboard() {
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {statCards.map((card) => (
-          <Card key={card.label} className="border-border" data-testid={`stat-card-${card.label}`}>
+          <Card
+            key={card.label}
+            className="border-border cursor-pointer hover:shadow-md hover:border-primary/30 transition-all group"
+            onClick={() => navigate(card.href)}
+            data-testid={`stat-card-${card.label}`}
+          >
             <CardContent className="p-6">
               {summaryLoading ? (
                 <Skeleton className="h-16 w-full" />
@@ -57,7 +64,7 @@ export function Dashboard() {
                     <p className="text-3xl font-bold text-foreground mt-1">{card.value}</p>
                     <p className="text-xs text-muted-foreground mt-1">{card.sub}</p>
                   </div>
-                  <div className={`p-3 rounded-full bg-muted ${card.color}`}>
+                  <div className={`p-3 rounded-full bg-muted group-hover:bg-primary/10 transition-colors ${card.color}`}>
                     <card.icon className="h-6 w-6" />
                   </div>
                 </div>
