@@ -1,13 +1,29 @@
+import { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { useGetProject, useListProjectTasks, getGetProjectQueryKey, getListProjectTasksQueryKey } from "@workspace/api-client-react";
+import {
+  useGetProject, useListProjectTasks, useCreateTask, useUpdateProject,
+  getGetProjectQueryKey, getListProjectTasksQueryKey, getListProjectsQueryKey
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowRight, ArrowLeft, CheckSquare } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { ArrowRight, ArrowLeft, CheckSquare, Plus, Settings2, Link } from "lucide-react";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
+import { useAuth } from "@/contexts/auth-context";
+import { useListUsers } from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
 
 const taskStatusColors: Record<string, string> = {
   todo: "bg-slate-100 text-slate-700",
@@ -16,11 +32,28 @@ const taskStatusColors: Record<string, string> = {
   overdue: "bg-red-100 text-red-700",
 };
 
+const addTaskSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().optional(),
+  priority: z.enum(["low", "medium", "high", "critical"]),
+  assigneeId: z.string().optional(),
+  attachmentUrl: z.string().optional(),
+});
+type AddTaskForm = z.infer<typeof addTaskSchema>;
+
 export function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
   const projectId = parseInt(id, 10);
   const [, setLocation] = useLocation();
   const { t, lang } = useLanguage();
+  const { user } = useAuth();
+  const isManager = user?.role === "manager";
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const [addTaskOpen, setAddTaskOpen] = useState(false);
+  const [changeStatusOpen, setChangeStatusOpen] = useState(false);
+  const [newStatus, setNewStatus] = useState<string>("");
 
   const statusLabels: Record<string, string> = {
     active: t("projects.status_active"),
@@ -41,8 +74,60 @@ export function ProjectDetail() {
     overdue: t("dashboard.overdue"),
   };
 
-  const { data: project, isLoading: projectLoading } = useGetProject(projectId, { query: { enabled: !!projectId, queryKey: getGetProjectQueryKey(projectId) } });
-  const { data: tasks, isLoading: tasksLoading } = useListProjectTasks(projectId, { query: { enabled: !!projectId, queryKey: getListProjectTasksQueryKey(projectId) } });
+  const { data: project, isLoading: projectLoading } = useGetProject(projectId, {
+    query: { enabled: !!projectId, queryKey: getGetProjectQueryKey(projectId) },
+  });
+  const { data: tasks, isLoading: tasksLoading } = useListProjectTasks(projectId, {
+    query: { enabled: !!projectId, queryKey: getListProjectTasksQueryKey(projectId) },
+  });
+  const { data: users } = useListUsers();
+  const createTask = useCreateTask();
+  const updateProject = useUpdateProject();
+
+  const form = useForm<AddTaskForm>({
+    resolver: zodResolver(addTaskSchema),
+    defaultValues: { title: "", description: "", priority: "medium", attachmentUrl: "" },
+  });
+
+  const onAddTask = (values: AddTaskForm) => {
+    createTask.mutate(
+      {
+        data: {
+          title: values.title,
+          description: values.description ?? null,
+          status: "todo",
+          priority: values.priority,
+          projectId,
+          assigneeId: values.assigneeId ? parseInt(values.assigneeId, 10) : null,
+          attachmentUrl: values.attachmentUrl || null,
+        }
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListProjectTasksQueryKey(projectId) });
+          setAddTaskOpen(false);
+          form.reset();
+          toast({ title: t("projects.task_added") });
+        },
+        onError: () => toast({ title: t("tasks.create_error"), variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleChangeStatus = () => {
+    if (!newStatus || !project) return;
+    updateProject.mutate(
+      { id: projectId, data: { status: newStatus as "active" | "completed" | "on_hold" | "cancelled" } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+          queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+          setChangeStatusOpen(false);
+          toast({ title: t("projects.status_changed") });
+        },
+      }
+    );
+  };
 
   if (projectLoading) {
     return (
@@ -66,10 +151,16 @@ export function ProjectDetail() {
         <Button variant="ghost" size="icon" onClick={() => setLocation("/projects")}>
           <BackIcon className="h-4 w-4" />
         </Button>
-        <div>
-          <h1 className="text-3xl font-bold text-foreground tracking-tight">{project.name}</h1>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-3xl font-bold text-foreground tracking-tight truncate">{project.name}</h1>
           <p className="text-muted-foreground mt-1">{t("projects.detail_subtitle")}</p>
         </div>
+        {isManager && (
+          <Button variant="outline" size="sm" onClick={() => { setNewStatus(project.status); setChangeStatusOpen(true); }}>
+            <Settings2 className="h-4 w-4 me-2" />
+            {t("projects.change_status")}
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -119,33 +210,164 @@ export function ProjectDetail() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CheckSquare className="h-5 w-5 text-primary" />
-            {t("projects.tasks_title")}
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <CheckSquare className="h-5 w-5 text-primary" />
+              {t("projects.tasks_title")}
+            </CardTitle>
+            <Button size="sm" onClick={() => setAddTaskOpen(true)} data-testid="button-add-task">
+              <Plus className="h-4 w-4 me-1" />
+              {t("projects.add_task")}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {tasksLoading ? (
             <div className="space-y-3">{[1, 2, 3].map(i => <Skeleton key={i} className="h-14" />)}</div>
           ) : tasks && tasks.length > 0 ? (
             <div className="space-y-2">
-              {tasks.map((task) => (
-                <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30" data-testid={`task-item-${task.id}`}>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{task.title}</p>
-                    {task.dueDate && <p className="text-xs text-muted-foreground">{t("tasks.due_label_short")}: {format(new Date(task.dueDate), "dd/MM/yyyy")}</p>}
+              {tasks.map((task) => {
+                const assignee = users?.find(u => u.id === task.assigneeId);
+                return (
+                  <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30" data-testid={`task-item-${task.id}`}>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">{task.title}</p>
+                      <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                        {assignee && <span className="text-xs text-muted-foreground">{assignee.name}</span>}
+                        {task.dueDate && <span className="text-xs text-muted-foreground">{t("tasks.due_label_short")}: {format(new Date(task.dueDate), "dd/MM/yyyy")}</span>}
+                        {task.attachmentUrl && (
+                          <a href={task.attachmentUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary flex items-center gap-1 hover:underline">
+                            <Link className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${taskStatusColors[task.status]}`}>
+                        {taskStatusLabels[task.status]}
+                      </span>
+                      {task.reviewStatus && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                          task.reviewStatus === "approved" ? "bg-green-100 text-green-800"
+                          : task.reviewStatus === "rejected" ? "bg-red-100 text-red-800"
+                          : "bg-yellow-100 text-yellow-800"
+                        }`}>
+                          {task.reviewStatus === "approved" ? t("review.approved")
+                            : task.reviewStatus === "rejected" ? t("review.rejected")
+                            : t("review.pending")}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${taskStatusColors[task.status]}`}>
-                    {taskStatusLabels[task.status]}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-center text-muted-foreground py-8">{t("projects.no_tasks")}</p>
           )}
         </CardContent>
       </Card>
+
+      {/* Add Task Dialog */}
+      <Dialog open={addTaskOpen} onOpenChange={setAddTaskOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("projects.add_task_title")}</DialogTitle>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onAddTask)} className="space-y-4">
+              <FormField control={form.control} name="title" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("tasks.title_label")}</FormLabel>
+                  <FormControl><Input {...field} placeholder={t("tasks.title_placeholder")} autoFocus /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="description" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("common.description")}</FormLabel>
+                  <FormControl><Textarea {...field} placeholder={t("tasks.desc_placeholder")} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={form.control} name="priority" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("common.priority")}</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="low">{t("common.priority_low")}</SelectItem>
+                        <SelectItem value="medium">{t("common.priority_medium")}</SelectItem>
+                        <SelectItem value="high">{t("common.priority_high")}</SelectItem>
+                        <SelectItem value="critical">{t("common.priority_critical")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="assigneeId" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("tasks.assignee_label")}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl><SelectTrigger><SelectValue placeholder={t("tasks.select_member")} /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        {users?.map(u => <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+              <FormField control={form.control} name="attachmentUrl" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("tasks.attachment_label")}</FormLabel>
+                  <FormControl><Input {...field} placeholder={t("tasks.attachment_hint")} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setAddTaskOpen(false)}>{t("common.cancel")}</Button>
+                <Button type="submit" disabled={createTask.isPending}>
+                  {createTask.isPending ? t("common.creating") : t("common.create")}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Change Status Dialog (manager only) */}
+      {isManager && (
+        <Dialog open={changeStatusOpen} onOpenChange={setChangeStatusOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("projects.change_status")}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              {["active", "completed", "on_hold", "cancelled"].map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setNewStatus(s)}
+                  className={`w-full text-start px-4 py-3 rounded-lg border-2 transition-colors ${
+                    newStatus === s ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                  }`}
+                >
+                  <span className="text-sm font-medium">{statusLabels[s]}</span>
+                  {project.status === s && <span className="text-xs text-muted-foreground ms-2">({t("common.status")})</span>}
+                </button>
+              ))}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setChangeStatusOpen(false)}>{t("common.cancel")}</Button>
+              <Button onClick={handleChangeStatus} disabled={newStatus === project.status || updateProject.isPending}>
+                {t("common.save")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

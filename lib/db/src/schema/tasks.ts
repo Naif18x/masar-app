@@ -11,6 +11,8 @@ export const tasksTable = pgTable("tasks", {
   projectId: integer("project_id"),
   assigneeId: integer("assignee_id"),
   dueDate: timestamp("due_date", { withTimezone: true }),
+  reviewStatus: text("review_status", { enum: ["pending", "approved", "rejected"] }),
+  attachmentUrl: text("attachment_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

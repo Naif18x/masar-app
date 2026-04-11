@@ -6,6 +6,7 @@ import {
   GetRecentActivityResponse,
   GetTeamPerformanceResponse,
   GetTaskStatsResponse,
+  GetMemberDashboardSummaryResponse,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -142,6 +143,40 @@ router.get("/dashboard/task-stats", async (_req, res): Promise<void> => {
   };
 
   res.json(GetTaskStatsResponse.parse(taskStats));
+});
+
+router.get("/dashboard/member-summary", async (req, res): Promise<void> => {
+  const { userId } = req.query;
+  if (!userId) {
+    res.status(400).json({ error: "userId required" });
+    return;
+  }
+  const uid = parseInt(userId as string, 10);
+
+  const [stats] = await db
+    .select({
+      myTasks: count(),
+      myCompleted: sql<number>`count(*) filter (where status = 'completed')`,
+      myInProgress: sql<number>`count(*) filter (where status = 'in_progress')`,
+      myOverdue: sql<number>`count(*) filter (where status = 'overdue')`,
+      pendingReview: sql<number>`count(*) filter (where status = 'completed' and (review_status is null or review_status = 'pending'))`,
+    })
+    .from(tasksTable)
+    .where(eq(tasksTable.assigneeId, uid));
+
+  const total = Number(stats?.myTasks ?? 0);
+  const completed = Number(stats?.myCompleted ?? 0);
+
+  const summary = {
+    myTasks: total,
+    myCompleted: completed,
+    myInProgress: Number(stats?.myInProgress ?? 0),
+    myOverdue: Number(stats?.myOverdue ?? 0),
+    completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
+    pendingReview: Number(stats?.pendingReview ?? 0),
+  };
+
+  res.json(GetMemberDashboardSummaryResponse.parse(summary));
 });
 
 export default router;

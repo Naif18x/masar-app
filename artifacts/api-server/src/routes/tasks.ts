@@ -1,12 +1,14 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
-import { db, tasksTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+import { db, tasksTable, projectsTable } from "@workspace/db";
 import {
   CreateTaskBody,
   UpdateTaskBody,
   GetTaskParams,
   UpdateTaskParams,
   DeleteTaskParams,
+  ReviewTaskParams,
+  ReviewTaskBody,
   ListTasksResponse,
   GetTaskResponse,
   UpdateTaskResponse,
@@ -14,8 +16,18 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/tasks", async (_req, res): Promise<void> => {
-  const tasks = await db.select().from(tasksTable).orderBy(tasksTable.createdAt);
+router.get("/tasks", async (req, res): Promise<void> => {
+  const { assigneeId, projectId, reviewQueue } = req.query;
+
+  const conditions = [];
+  if (assigneeId) conditions.push(eq(tasksTable.assigneeId, parseInt(assigneeId as string, 10)));
+  if (projectId) conditions.push(eq(tasksTable.projectId, parseInt(projectId as string, 10)));
+  if (reviewQueue === "true") conditions.push(eq(tasksTable.status, "completed"));
+
+  const tasks = conditions.length > 0
+    ? await db.select().from(tasksTable).where(conditions.length === 1 ? conditions[0] : and(...conditions)).orderBy(tasksTable.createdAt)
+    : await db.select().from(tasksTable).orderBy(tasksTable.createdAt);
+
   res.json(ListTasksResponse.parse(tasks));
 });
 
@@ -60,6 +72,37 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
     return;
   }
   res.json(UpdateTaskResponse.parse(task));
+});
+
+router.post("/tasks/:id/review", async (req, res): Promise<void> => {
+  const params = ReviewTaskParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const parsed = ReviewTaskBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [task] = await db
+    .update(tasksTable)
+    .set({ reviewStatus: parsed.data.reviewStatus })
+    .where(eq(tasksTable.id, params.data.id))
+    .returning();
+  if (!task) {
+    res.status(404).json({ error: "Task not found" });
+    return;
+  }
+  if (task.projectId) {
+    const allTasks = await db.select().from(tasksTable).where(eq(tasksTable.projectId, task.projectId));
+    if (allTasks.length > 0) {
+      const doneCount = allTasks.filter(t => t.reviewStatus === "approved").length;
+      const progress = Math.round((doneCount / allTasks.length) * 100);
+      await db.update(projectsTable).set({ progress }).where(eq(projectsTable.id, task.projectId));
+    }
+  }
+  res.json(GetTaskResponse.parse(task));
 });
 
 router.delete("/tasks/:id", async (req, res): Promise<void> => {

@@ -365,6 +365,57 @@ const translations: Record<string, Record<Lang, string>> = {
 
   // Dashboard shortcuts
   "dashboard.click_to_view":   { ar: "انقر للعرض",               en: "Click to view" },
+
+  // Member dashboard
+  "dashboard.my_tasks":            { ar: "مهامي",                 en: "My Tasks" },
+  "dashboard.my_tasks_sub":        { ar: "المهام المسندة إليك",  en: "Tasks assigned to you" },
+  "dashboard.my_completed":        { ar: "مكتملة",                en: "Completed" },
+  "dashboard.my_inprogress":       { ar: "جارية",                 en: "In Progress" },
+  "dashboard.my_overdue":          { ar: "متأخرة",                en: "Overdue" },
+  "dashboard.completion_pct":      { ar: "نسبة الإنجاز",          en: "Completion Rate" },
+  "dashboard.pending_review":      { ar: "بانتظار المراجعة",     en: "Pending Review" },
+  "dashboard.pending_review_sub":  { ar: "مهام مكتملة لم تُراجع", en: "Completed, awaiting approval" },
+  "dashboard.manager_title":       { ar: "لوحة تحكم المدير",     en: "Manager Dashboard" },
+  "dashboard.manager_subtitle":    { ar: "نظرة شاملة على أداء الفريق والمشاريع", en: "Comprehensive view of team performance and projects" },
+  "dashboard.member_title":        { ar: "لوحة إنجازاتي",        en: "My Productivity Board" },
+  "dashboard.member_subtitle":     { ar: "نظرة سريعة على مهامك وأدائك", en: "Quick overview of your tasks and performance" },
+  "dashboard.review_queue_cta":    { ar: "مراجعة المهام المكتملة", en: "Review Completed Tasks" },
+  "dashboard.go_to_review":        { ar: "فتح قائمة المراجعة",   en: "Open Review Queue" },
+
+  // Review queue
+  "review.title":           { ar: "قائمة المراجعة",              en: "Review Queue" },
+  "review.subtitle":        { ar: "راجع المهام المكتملة واعتمدها أو ارفضها", en: "Review completed tasks and approve or reject them" },
+  "review.no_tasks":        { ar: "لا توجد مهام تنتظر المراجعة", en: "No tasks pending review" },
+  "review.approve":         { ar: "اعتماد",                       en: "Approve" },
+  "review.reject":          { ar: "رفض",                          en: "Reject" },
+  "review.approved":        { ar: "معتمدة",                       en: "Approved" },
+  "review.rejected":        { ar: "مرفوضة",                      en: "Rejected" },
+  "review.pending":         { ar: "بانتظار المراجعة",            en: "Pending Review" },
+  "review.approve_success": { ar: "تم اعتماد المهمة وتحديث تقدم المشروع", en: "Task approved and project progress updated" },
+  "review.reject_success":  { ar: "تم رفض المهمة",               en: "Task rejected" },
+  "review.assignee":        { ar: "المنفذ",                       en: "Assignee" },
+  "review.project":         { ar: "المشروع",                     en: "Project" },
+  "review.all_tasks":       { ar: "كل المهام المكتملة",          en: "All completed tasks" },
+  "review.only_pending":    { ar: "بانتظار المراجعة فقط",        en: "Pending review only" },
+
+  // Task submit for review + attachment
+  "tasks.submit_review":      { ar: "تسليم للمراجعة",           en: "Submit for Review" },
+  "tasks.submitted":          { ar: "مُسلَّمة للمراجعة",        en: "Submitted for Review" },
+  "tasks.attachment_label":   { ar: "رابط المرفق (اختياري)",    en: "Attachment URL (optional)" },
+  "tasks.attachment_hint":    { ar: "ألصق رابط الملف أو المستند", en: "Paste a link to the file or document" },
+  "tasks.my_tasks_only":      { ar: "مهامي فقط",                en: "My Tasks Only" },
+  "tasks.all_tasks":          { ar: "كل المهام",                 en: "All Tasks" },
+  "tasks.review_status":      { ar: "حالة المراجعة",             en: "Review Status" },
+
+  // Project detail: add task inline
+  "projects.add_task":          { ar: "إضافة مهمة",               en: "Add Task" },
+  "projects.add_task_title":    { ar: "إضافة مهمة للمشروع",       en: "Add Task to Project" },
+  "projects.task_added":        { ar: "تم إضافة المهمة للمشروع",  en: "Task added to project" },
+  "projects.change_status":     { ar: "تغيير حالة المشروع",       en: "Change Project Status" },
+  "projects.status_changed":    { ar: "تم تغيير حالة المشروع",    en: "Project status changed" },
+
+  // Nav
+  "nav.review_queue":   { ar: "قائمة المراجعة", en: "Review Queue" },
 };
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {

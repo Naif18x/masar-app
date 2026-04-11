@@ -1,16 +1,158 @@
 import { useGetDashboardSummary, useGetRecentActivity, useGetTeamPerformance, useGetTaskStats } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { FolderKanban, CheckSquare, Users, Clock, TrendingUp, Activity } from "lucide-react";
+import { FolderKanban, CheckSquare, Users, Clock, TrendingUp, Activity, ClipboardCheck, AlertCircle, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
 import { useLocation } from "wouter";
+import { useAuth } from "@/contexts/auth-context";
+import { apiFetch } from "@/contexts/auth-context";
+import { useEffect, useState } from "react";
 
 const COLORS = ["hsl(185,85%,35%)", "hsl(220,80%,55%)", "hsl(142,60%,50%)", "hsl(0,75%,60%)"];
 
-export function Dashboard() {
+interface MemberSummary {
+  myTasks: number;
+  myCompleted: number;
+  myInProgress: number;
+  myOverdue: number;
+  completionRate: number;
+  pendingReview: number;
+}
+
+function MemberDashboard() {
+  const { t } = useLanguage();
+  const [, navigate] = useLocation();
+  const { user } = useAuth();
+  const [summary, setSummary] = useState<MemberSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const { data: taskStats, isLoading: statsLoading } = useGetTaskStats();
+
+  useEffect(() => {
+    if (!user) return;
+    const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+    apiFetch(`/api/dashboard/member-summary?userId=${user.id}`)
+      .then((d) => setSummary(d as MemberSummary))
+      .catch(() => setSummary(null))
+      .finally(() => setLoading(false));
+  }, [user]);
+
+  const cards = [
+    { label: t("dashboard.my_tasks"), value: summary?.myTasks ?? 0, sub: t("dashboard.my_tasks_sub"), icon: CheckSquare, color: "text-primary", href: "/tasks" },
+    { label: t("dashboard.my_completed"), value: summary?.myCompleted ?? 0, sub: `${summary?.completionRate ?? 0}% ${t("dashboard.completion_pct")}`, icon: ClipboardCheck, color: "text-green-600", href: "/tasks" },
+    { label: t("dashboard.my_inprogress"), value: summary?.myInProgress ?? 0, sub: t("dashboard.in_progress"), icon: TrendingUp, color: "text-blue-500", href: "/tasks" },
+    { label: t("dashboard.my_overdue"), value: summary?.myOverdue ?? 0, sub: t("dashboard.needs_attention"), icon: AlertCircle, color: "text-destructive", href: "/tasks" },
+  ];
+
+  const pieData = taskStats ? [
+    { name: t("tasks.todo"), value: taskStats.todo },
+    { name: t("tasks.doing"), value: taskStats.inProgress },
+    { name: t("tasks.done"), value: taskStats.completed },
+    { name: t("dashboard.overdue"), value: taskStats.overdue },
+  ] : [];
+
+  return (
+    <div className="space-y-8">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("dashboard.member_title")}</h1>
+          <p className="text-muted-foreground mt-1">{t("dashboard.member_subtitle")}</p>
+        </div>
+        {(summary?.pendingReview ?? 0) > 0 && (
+          <Badge variant="destructive" className="text-sm px-3 py-1">
+            {summary?.pendingReview} {t("dashboard.pending_review")}
+          </Badge>
+        )}
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {cards.map((card) => (
+          <Card
+            key={card.label}
+            className="border-border cursor-pointer hover:shadow-md hover:border-primary/30 transition-all group"
+            onClick={() => navigate(card.href)}
+          >
+            <CardContent className="p-6">
+              {loading ? (
+                <Skeleton className="h-16 w-full" />
+              ) : (
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">{card.label}</p>
+                    <p className="text-3xl font-bold text-foreground mt-1">{card.value}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{card.sub}</p>
+                  </div>
+                  <div className={`p-3 rounded-full bg-muted group-hover:bg-primary/10 transition-colors ${card.color}`}>
+                    <card.icon className="h-6 w-6" />
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Completion Progress */}
+      {!loading && summary && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-foreground">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              {t("dashboard.completion_pct")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex justify-between text-sm mb-2">
+              <span className="text-muted-foreground">{t("dashboard.my_completed")} / {t("dashboard.my_tasks")}</span>
+              <span className="font-bold text-primary">{summary.completionRate}%</span>
+            </div>
+            <Progress value={summary.completionRate} className="h-4" />
+            {summary.pendingReview > 0 && (
+              <div className="flex items-center gap-2 mt-3 p-3 rounded-lg bg-yellow-50 border border-yellow-200 dark:bg-yellow-950/30 dark:border-yellow-800">
+                <Clock className="h-4 w-4 text-yellow-600 flex-shrink-0" />
+                <p className="text-sm text-yellow-800 dark:text-yellow-300">
+                  {summary.pendingReview} {t("dashboard.pending_review")} — {t("dashboard.pending_review_sub")}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Task distribution chart for members */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-foreground">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            {t("dashboard.tasks_by_status")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {statsLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : (
+            <ResponsiveContainer width="100%" height={240}>
+              <PieChart>
+                <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={90} dataKey="value" paddingAngle={3}>
+                  {pieData.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
+                </Pie>
+                <Tooltip contentStyle={{ fontSize: 13 }} />
+                <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 13, paddingTop: 8 }} />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ManagerDashboard() {
   const { t } = useLanguage();
   const [, navigate] = useLocation();
   const { data: summary, isLoading: summaryLoading } = useGetDashboardSummary();
@@ -40,9 +182,15 @@ export function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("dashboard.title")}</h1>
-        <p className="text-muted-foreground mt-1">{t("dashboard.subtitle")}</p>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("dashboard.manager_title")}</h1>
+          <p className="text-muted-foreground mt-1">{t("dashboard.manager_subtitle")}</p>
+        </div>
+        <Button onClick={() => navigate("/review-queue")} variant="outline" className="gap-2">
+          <ClipboardCheck className="h-4 w-4" />
+          {t("dashboard.go_to_review")}
+        </Button>
       </div>
 
       {/* Stats */}
@@ -76,7 +224,6 @@ export function Dashboard() {
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Task Status Pie */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-foreground">
@@ -90,35 +237,17 @@ export function Dashboard() {
             ) : (
               <ResponsiveContainer width="100%" height={260}>
                 <PieChart>
-                  <Pie
-                    data={pieData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={65}
-                    outerRadius={100}
-                    dataKey="value"
-                    paddingAngle={3}
-                  >
-                    {pieData.map((_, index) => (
-                      <Cell key={index} fill={COLORS[index % COLORS.length]} />
-                    ))}
+                  <Pie data={pieData} cx="50%" cy="50%" innerRadius={65} outerRadius={100} dataKey="value" paddingAngle={3}>
+                    {pieData.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
                   </Pie>
-                  <Tooltip
-                    formatter={(value: number, name: string) => [value, name]}
-                    contentStyle={{ fontSize: 13 }}
-                  />
-                  <Legend
-                    iconType="circle"
-                    iconSize={10}
-                    wrapperStyle={{ fontSize: 13, paddingTop: 8 }}
-                  />
+                  <Tooltip formatter={(value: number, name: string) => [value, name]} contentStyle={{ fontSize: 13 }} />
+                  <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 13, paddingTop: 8 }} />
                 </PieChart>
               </ResponsiveContainer>
             )}
           </CardContent>
         </Card>
 
-        {/* Team Performance Bar */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-foreground">
@@ -135,14 +264,7 @@ export function Dashboard() {
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Legend
-                    iconType="circle"
-                    iconSize={10}
-                    wrapperStyle={{ fontSize: 13 }}
-                    formatter={(value) =>
-                      value === "completed" ? t("dashboard.completed") : t("dashboard.total")
-                    }
-                  />
+                  <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 13 }} formatter={(value) => value === "completed" ? t("dashboard.completed") : t("dashboard.total")} />
                   <Bar dataKey="completed" name={t("dashboard.completed")} fill="hsl(185,85%,35%)" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="total"     name={t("dashboard.total")}     fill="hsl(214,32%,85%)" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -190,4 +312,9 @@ export function Dashboard() {
       </Card>
     </div>
   );
+}
+
+export function Dashboard() {
+  const { user } = useAuth();
+  return user?.role === "manager" ? <ManagerDashboard /> : <MemberDashboard />;
 }

@@ -207,6 +207,8 @@ export const ListProjectTasksResponseItem = zod.object({
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
   dueDate: zod.coerce.date().nullish(),
+  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
+  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -224,6 +226,8 @@ export const ListTasksResponseItem = zod.object({
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
   dueDate: zod.coerce.date().nullish(),
+  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
+  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -240,6 +244,7 @@ export const CreateTaskBody = zod.object({
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
   dueDate: zod.coerce.date().nullish(),
+  attachmentUrl: zod.string().nullish(),
 });
 
 /**
@@ -258,6 +263,8 @@ export const GetTaskResponse = zod.object({
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
   dueDate: zod.coerce.date().nullish(),
+  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
+  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -277,6 +284,8 @@ export const UpdateTaskBody = zod.object({
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
   dueDate: zod.coerce.date().nullish(),
+  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
+  attachmentUrl: zod.string().nullish(),
 });
 
 export const UpdateTaskResponse = zod.object({
@@ -288,8 +297,33 @@ export const UpdateTaskResponse = zod.object({
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
   dueDate: zod.coerce.date().nullish(),
+  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
+  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Review a task (approve/reject) — manager only
+ */
+export const ReviewTaskParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ReviewTaskBody = zod.object({
+  reviewStatus: zod.enum(["approved", "rejected"]),
+});
+
+/**
+ * @summary Member dashboard summary
+ */
+export const GetMemberDashboardSummaryResponse = zod.object({
+  myTasks: zod.number(),
+  myCompleted: zod.number(),
+  myInProgress: zod.number(),
+  myOverdue: zod.number(),
+  completionRate: zod.number(),
+  pendingReview: zod.number(),
 });
 
 /**

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useListTasks, useCreateTask, useDeleteTask, useListUsers, useListProjects, getListTasksQueryKey } from "@workspace/api-client-react";
+import { useListTasks, useCreateTask, useDeleteTask, useUpdateTask, useListUsers, useListProjects, getListTasksQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,10 +12,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, CheckSquare, Trash2 } from "lucide-react";
+import { Plus, CheckSquare, Trash2, Send, Link } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
+import { useAuth } from "@/contexts/auth-context";
 
 const statusColors: Record<string, string> = {
   todo: "bg-slate-100 text-slate-700",
@@ -29,6 +30,11 @@ const priorityColors: Record<string, string> = {
   high: "bg-orange-100 text-orange-700",
   critical: "bg-red-100 text-red-700",
 };
+const reviewColors: Record<string, string> = {
+  pending:  "bg-yellow-100 text-yellow-800",
+  approved: "bg-green-100 text-green-800",
+  rejected: "bg-red-100 text-red-800",
+};
 
 const taskSchema = z.object({
   title: z.string().min(1),
@@ -37,19 +43,26 @@ const taskSchema = z.object({
   priority: z.enum(["low", "medium", "high", "critical"]),
   projectId: z.string().optional(),
   assigneeId: z.string().optional(),
+  attachmentUrl: z.string().optional(),
 });
 
 type TaskForm = z.infer<typeof taskSchema>;
 
 export function Tasks() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const isManager = user?.role === "manager";
+
   const [open, setOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [myTasksOnly, setMyTasksOnly] = useState(!isManager);
+
   const { data: tasks, isLoading } = useListTasks();
   const { data: users } = useListUsers();
   const { data: projects } = useListProjects();
   const createTask = useCreateTask();
   const deleteTask = useDeleteTask();
+  const updateTask = useUpdateTask();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -75,9 +88,15 @@ export function Tasks() {
     overdue: t("dashboard.overdue"),
   };
 
+  const reviewLabels: Record<string, string> = {
+    pending: t("review.pending"),
+    approved: t("review.approved"),
+    rejected: t("review.rejected"),
+  };
+
   const form = useForm<TaskForm>({
     resolver: zodResolver(taskSchema),
-    defaultValues: { title: "", description: "", status: "todo", priority: "medium" },
+    defaultValues: { title: "", description: "", status: "todo", priority: "medium", attachmentUrl: "" },
   });
 
   const onSubmit = (values: TaskForm) => {
@@ -90,6 +109,7 @@ export function Tasks() {
           priority: values.priority,
           projectId: values.projectId ? parseInt(values.projectId, 10) : null,
           assigneeId: values.assigneeId ? parseInt(values.assigneeId, 10) : null,
+          attachmentUrl: values.attachmentUrl || null,
         }
       },
       {
@@ -113,7 +133,25 @@ export function Tasks() {
     });
   };
 
-  const filteredTasks = filterStatus === "all" ? tasks : tasks?.filter(t => t.status === filterStatus);
+  const handleSubmitReview = (taskId: number) => {
+    updateTask.mutate(
+      { id: taskId, data: { reviewStatus: "pending" } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
+          toast({ title: t("tasks.submitted") });
+        },
+      }
+    );
+  };
+
+  let filteredTasks = tasks ?? [];
+  if (myTasksOnly && user) {
+    filteredTasks = filteredTasks.filter(t => t.assigneeId === user.id);
+  }
+  if (filterStatus !== "all") {
+    filteredTasks = filteredTasks.filter(t => t.status === filterStatus);
+  }
 
   return (
     <div className="space-y-6">
@@ -128,8 +166,8 @@ export function Tasks() {
         </Button>
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-2 flex-wrap">
+      {/* Filters row */}
+      <div className="flex gap-2 flex-wrap items-center">
         {["all", "todo", "in_progress", "completed", "overdue"].map(status => (
           <Button
             key={status}
@@ -141,15 +179,28 @@ export function Tasks() {
             {filterLabels[status]}
           </Button>
         ))}
+        {isManager && (
+          <Button
+            variant={myTasksOnly ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => setMyTasksOnly(v => !v)}
+            className="ms-auto"
+          >
+            {myTasksOnly ? t("tasks.my_tasks_only") : t("tasks.all_tasks")}
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
         <div className="space-y-3">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 w-full" />)}</div>
-      ) : filteredTasks && filteredTasks.length > 0 ? (
+      ) : filteredTasks.length > 0 ? (
         <div className="space-y-2">
           {filteredTasks.map((task) => {
             const assignee = users?.find(u => u.id === task.assigneeId);
             const project = projects?.find(p => p.id === task.projectId);
+            const isMyTask = task.assigneeId === user?.id;
+            const canSubmitReview = isMyTask && task.status === "completed" && (!task.reviewStatus || task.reviewStatus === "rejected");
+
             return (
               <Card key={task.id} className="border-border" data-testid={`task-card-${task.id}`}>
                 <CardContent className="p-4">
@@ -161,14 +212,39 @@ export function Tasks() {
                         {project && <span className="text-xs text-muted-foreground">{t("tasks.project_label")}: {project.name}</span>}
                         {assignee && <span className="text-xs text-muted-foreground">{t("tasks.assignee_label")}: {assignee.name}</span>}
                         {task.dueDate && <span className="text-xs text-muted-foreground">{t("tasks.due_label")}: {format(new Date(task.dueDate), "dd/MM/yyyy")}</span>}
+                        {task.attachmentUrl && (
+                          <a href={task.attachmentUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary flex items-center gap-1 hover:underline">
+                            <Link className="h-3 w-3" />
+                            {t("tasks.attachment_label").replace(" (اختياري)", "").replace(" (optional)", "")}
+                          </a>
+                        )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColors[task.status]}`}>{statusLabels[task.status]}</span>
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${priorityColors[task.priority]}`}>{priorityLabels[task.priority]}</span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(task.id)} data-testid={`button-delete-task-${task.id}`}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {task.reviewStatus && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${reviewColors[task.reviewStatus]}`}>
+                          {reviewLabels[task.reviewStatus]}
+                        </span>
+                      )}
+                      {canSubmitReview && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs text-primary border-primary/40"
+                          onClick={() => handleSubmitReview(task.id)}
+                          data-testid={`button-submit-review-${task.id}`}
+                        >
+                          <Send className="h-3 w-3 me-1" />
+                          {t("tasks.submit_review")}
+                        </Button>
+                      )}
+                      {isManager && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(task.id)} data-testid={`button-delete-task-${task.id}`}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </CardContent>
@@ -262,6 +338,13 @@ export function Tasks() {
                   </FormItem>
                 )} />
               </div>
+              <FormField control={form.control} name="attachmentUrl" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("tasks.attachment_label")}</FormLabel>
+                  <FormControl><Input {...field} placeholder={t("tasks.attachment_hint")} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("common.cancel")}</Button>
                 <Button type="submit" disabled={createTask.isPending} data-testid="button-submit-task">

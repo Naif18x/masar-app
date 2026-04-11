@@ -15,7 +15,10 @@ import {
 const router: IRouter = Router();
 
 router.get("/users", async (req, res): Promise<void> => {
-  const users = await db.select().from(usersTable).orderBy(usersTable.createdAt);
+  const { companyId } = req.query;
+  const users = companyId
+    ? await db.select().from(usersTable).where(eq(usersTable.companyId, parseInt(companyId as string, 10))).orderBy(usersTable.createdAt)
+    : await db.select().from(usersTable).orderBy(usersTable.createdAt);
   res.json(ListUsersResponse.parse(users));
 });
 

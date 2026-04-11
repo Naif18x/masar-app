@@ -13,7 +13,8 @@ import {
   PanelLeftOpen,
   Search,
   LogOut,
-  Globe
+  Globe,
+  ClipboardCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -43,11 +44,14 @@ export function Sidebar() {
       .catch(() => {});
   }, [user]);
 
+  const isManager = user?.role === "manager";
+
   const navItems = [
     { href: "/", label: t("nav.dashboard"), icon: LayoutDashboard },
     { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
     { href: "/tasks", label: t("nav.tasks"), icon: CheckSquare },
     { href: "/teams", label: t("nav.teams"), icon: Users },
+    ...(isManager ? [{ href: "/review-queue", label: t("nav.review_queue"), icon: ClipboardCheck }] : []),
     { href: "/users", label: t("nav.users"), icon: UserCircle },
     { href: "/notifications", label: t("nav.notifications"), icon: Bell, badge: unreadCount },
     { href: "/invitations", label: t("nav.invitations"), icon: Mail, badge: pendingInvites },
