@@ -46,6 +46,15 @@ const translations: Record<string, Record<Lang, string>> = {
   "auth.confirm_placeholder":{ ar: "أعد كتابة كلمة المرور", en: "Re-enter your password" },
   "auth.username_hint":   { ar: "حروف إنجليزية صغيرة وأرقام و . و _ و - فقط", en: "Lowercase letters, numbers, . _ - only" },
   "auth.system":          { ar: "نظام إدارة المشاريع والفرق", en: "Project & Team Management System" },
+  "auth.account_type":    { ar: "نوع الحساب",                   en: "Account Type" },
+  "auth.account_manager": { ar: "مدير شركة",                    en: "Company Manager" },
+  "auth.account_manager_desc": { ar: "أنشئ شركتك وادعُ فريقك", en: "Create your company & invite team" },
+  "auth.account_member":  { ar: "موظف / عضو",                   en: "Employee / Member" },
+  "auth.account_member_desc": { ar: "انضم لشركة عبر دعوة",      en: "Join a company via invitation" },
+  "auth.company_name":    { ar: "اسم الشركة",                    en: "Company Name" },
+  "auth.company_name_placeholder": { ar: "شركة مسار للتقنية", en: "MASAR Tech Co." },
+  "auth.company_required":{ ar: "اسم الشركة مطلوب لحساب المدير", en: "Company name is required for manager accounts" },
+  "auth.member_invite_note": { ar: "بعد إنشاء الحساب، ستحتاج إلى دعوة من مدير شركة لتنضم إلى فريقهم.", en: "After registration, you'll need an invitation from a company manager to join their team." },
 
   // Common
   "common.save":             { ar: "حفظ التغييرات",  en: "Save Changes" },

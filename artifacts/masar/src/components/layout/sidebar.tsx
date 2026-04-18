@@ -48,6 +48,7 @@ export function Sidebar() {
 
   const navItems = [
     { href: "/", label: t("nav.dashboard"), icon: LayoutDashboard },
+    { href: "/companies", label: t("nav.companies"), icon: Building2 },
     { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
     { href: "/tasks", label: t("nav.tasks"), icon: CheckSquare },
     { href: "/teams", label: t("nav.teams"), icon: Users },
@@ -55,7 +56,6 @@ export function Sidebar() {
     { href: "/users", label: t("nav.users"), icon: UserCircle },
     { href: "/notifications", label: t("nav.notifications"), icon: Bell, badge: unreadCount },
     { href: "/invitations", label: t("nav.invitations"), icon: Mail, badge: pendingInvites },
-    { href: "/companies", label: t("nav.companies"), icon: Building2 },
   ];
 
   const avatarUrl = user?.avatarUrl ?? `https://i.pravatar.cc/150?u=${user?.email ?? "user"}`;

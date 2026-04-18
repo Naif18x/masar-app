@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useListUsers, useCreateUser, useDeleteUser, useListTeams, getListUsersQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useCreateUser, useDeleteUser, useListTeams, getListUsersQueryKey } from "@workspace/api-client-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +60,14 @@ export function Users() {
 
   const [tab, setTab] = useState<"users" | "roles">("users");
   const [userOpen, setUserOpen] = useState(false);
-  const { data: users, isLoading } = useListUsers();
+  const companyId = currentUser?.companyId ?? null;
+  const { data: users, isLoading } = useQuery<Array<{ id: number; name: string; email: string; role: "manager" | "member"; teamId?: number | null; customRoleId?: number | null; avatarUrl?: string | null; companyId?: number | null }>>({
+    queryKey: ["/api/users", { companyId }],
+    queryFn: () => companyId
+      ? apiFetch(`/api/users?companyId=${companyId}`) as Promise<Array<{ id: number; name: string; email: string; role: "manager" | "member"; teamId?: number | null; customRoleId?: number | null; avatarUrl?: string | null; companyId?: number | null }>>
+      : Promise.resolve([]),
+    enabled: !!currentUser,
+  });
   const { data: teams } = useListTeams();
   const createUser = useCreateUser();
   const deleteUser = useDeleteUser();

@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link, useLocation } from "wouter";
-import { Loader2, LayoutDashboard, CheckCircle, XCircle } from "lucide-react";
+import { Loader2, LayoutDashboard, CheckCircle, XCircle, Building2, UserCircle, Info } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const USERNAME_RE = /^[a-z0-9._-]+$/;
 const CLEAN_RE = /[^a-z0-9._-]/g;
@@ -20,6 +21,8 @@ export function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [accountType, setAccountType] = useState<"manager" | "member">("member");
+  const [companyName, setCompanyName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -52,9 +55,10 @@ export function Register() {
     if (password.length < 6) { setError(t("auth.pass_placeholder")); return; }
     if (usernameStatus === "taken") { setError("اسم المستخدم مأخوذ"); return; }
     if (usernameStatus === "invalid" || username.length < 3) { setError("اسم المستخدم غير صالح"); return; }
+    if (accountType === "manager" && !companyName.trim()) { setError(t("auth.company_required")); return; }
     setLoading(true);
     try {
-      await register(name, username, email, password);
+      await register(name, username, email, password, accountType, companyName.trim() || undefined);
       navigate("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطأ في إنشاء الحساب");
@@ -90,6 +94,68 @@ export function Register() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label>{t("auth.account_type")}</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAccountType("manager")}
+                    data-testid="select-account-manager"
+                    className={cn(
+                      "flex flex-col items-start gap-1 p-3 rounded-lg border-2 text-start transition-all",
+                      accountType === "manager"
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:border-primary/40"
+                    )}
+                  >
+                    <div className="flex items-center gap-2 w-full">
+                      <Building2 className={cn("h-4 w-4", accountType === "manager" ? "text-primary" : "text-muted-foreground")} />
+                      <span className="text-sm font-semibold">{t("auth.account_manager")}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{t("auth.account_manager_desc")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAccountType("member")}
+                    data-testid="select-account-member"
+                    className={cn(
+                      "flex flex-col items-start gap-1 p-3 rounded-lg border-2 text-start transition-all",
+                      accountType === "member"
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:border-primary/40"
+                    )}
+                  >
+                    <div className="flex items-center gap-2 w-full">
+                      <UserCircle className={cn("h-4 w-4", accountType === "member" ? "text-primary" : "text-muted-foreground")} />
+                      <span className="text-sm font-semibold">{t("auth.account_member")}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{t("auth.account_member_desc")}</span>
+                  </button>
+                </div>
+              </div>
+
+              {accountType === "manager" && (
+                <div className="space-y-2">
+                  <Label htmlFor="companyName">{t("auth.company_name")}</Label>
+                  <Input
+                    id="companyName"
+                    type="text"
+                    placeholder={t("auth.company_name_placeholder")}
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    required
+                    data-testid="input-company-name"
+                  />
+                </div>
+              )}
+
+              {accountType === "member" && (
+                <div className="flex items-start gap-2 p-3 rounded-md bg-muted/60 border border-border text-xs text-muted-foreground">
+                  <Info className="h-4 w-4 mt-0.5 flex-shrink-0 text-primary" />
+                  <span>{t("auth.member_invite_note")}</span>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="name">{t("auth.fullname")}</Label>
                 <Input

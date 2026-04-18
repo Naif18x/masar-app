@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable, rolesTable, parsePermissions } from "@workspace/db";
+import { usersTable, rolesTable, companiesTable, parsePermissions } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 declare module "express-session" {
@@ -69,15 +69,24 @@ authRouter.get("/check-username", async (req: Request, res: Response) => {
 });
 
 authRouter.post("/register", async (req: Request, res: Response) => {
-  const { name, email, password, username } = req.body as {
+  const { name, email, password, username, accountType, companyName } = req.body as {
     name?: string;
     email?: string;
     password?: string;
     username?: string;
+    accountType?: "manager" | "member";
+    companyName?: string;
   };
 
   if (!name || !email || !password || !username) {
     res.status(400).json({ error: "الاسم واسم المستخدم والبريد الإلكتروني وكلمة المرور مطلوبة" });
+    return;
+  }
+
+  const role: "manager" | "member" = accountType === "manager" ? "manager" : "member";
+  const trimmedCompanyName = companyName?.trim() ?? "";
+  if (role === "manager" && !trimmedCompanyName) {
+    res.status(400).json({ error: "اسم الشركة مطلوب لحساب المدير" });
     return;
   }
 
@@ -106,13 +115,27 @@ authRouter.post("/register", async (req: Request, res: Response) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const inserted = await db
+    const [newUser] = await db
       .insert(usersTable)
-      .values({ name, email, username: cleanUsername, role: "member", passwordHash })
+      .values({ name, email, username: cleanUsername, role, passwordHash })
       .returning();
 
-    req.session.userId = inserted[0].id;
-    res.status(201).json({ user: stripPassword(inserted[0]) });
+    let finalUser = newUser;
+    if (role === "manager") {
+      const [company] = await db
+        .insert(companiesTable)
+        .values({ name: trimmedCompanyName, ownerId: newUser.id })
+        .returning();
+      const [updated] = await db
+        .update(usersTable)
+        .set({ companyId: company.id })
+        .where(eq(usersTable.id, newUser.id))
+        .returning();
+      finalUser = updated;
+    }
+
+    req.session.userId = finalUser.id;
+    res.status(201).json({ user: stripPassword(finalUser) });
   } catch (err) {
     res.status(500).json({ error: "خطأ في الخادم" });
   }

@@ -19,7 +19,7 @@ interface AuthContextValue {
   permissions: string[];
   hasPermission: (p: string) => boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, username: string, email: string, password: string) => Promise<void>;
+  register: (name: string, username: string, email: string, password: string, accountType: "manager" | "member", companyName?: string) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (data: { name?: string; email?: string; avatarUrl?: string; username?: string }) => Promise<void>;
   updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
@@ -66,10 +66,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(d.user);
   };
 
-  const register = async (name: string, username: string, email: string, password: string) => {
+  const register = async (name: string, username: string, email: string, password: string, accountType: "manager" | "member", companyName?: string) => {
     const d = await apiFetch("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ name, username, email, password }),
+      body: JSON.stringify({ name, username, email, password, accountType, companyName }),
     }) as { user: AuthUser };
     setUser(d.user);
   };
