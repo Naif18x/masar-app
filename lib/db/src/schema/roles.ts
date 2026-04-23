@@ -1,10 +1,11 @@
 import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { companiesTable } from "./companies";
 
 export const rolesTable = pgTable("roles", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
-  companyId: integer("company_id"),
+  companyId: integer("company_id").references(() => companiesTable.id, { onDelete: "cascade" }),
   permissions: text("permissions").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

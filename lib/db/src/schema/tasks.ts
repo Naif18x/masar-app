@@ -1,6 +1,8 @@
 import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { projectsTable } from "./projects";
+import { usersTable } from "./users";
 
 export const tasksTable = pgTable("tasks", {
   id: serial("id").primaryKey(),
@@ -8,8 +10,8 @@ export const tasksTable = pgTable("tasks", {
   description: text("description"),
   status: text("status", { enum: ["todo", "in_progress", "completed", "overdue"] }).notNull().default("todo"),
   priority: text("priority", { enum: ["low", "medium", "high", "critical"] }).notNull().default("medium"),
-  projectId: integer("project_id"),
-  assigneeId: integer("assignee_id"),
+  projectId: integer("project_id").references(() => projectsTable.id, { onDelete: "cascade" }),
+  assigneeId: integer("assignee_id").references(() => usersTable.id, { onDelete: "set null" }),
   dueDate: timestamp("due_date", { withTimezone: true }),
   reviewStatus: text("review_status", { enum: ["pending", "approved", "rejected"] }),
   attachmentUrl: text("attachment_url"),

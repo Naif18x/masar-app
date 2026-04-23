@@ -1,6 +1,9 @@
 import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { companiesTable } from "./companies";
+import { rolesTable } from "./roles";
+import { teamsTable } from "./teams";
 
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -9,9 +12,9 @@ export const usersTable = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash"),
   role: text("role", { enum: ["manager", "member"] }).notNull().default("member"),
-  companyId: integer("company_id"),
-  customRoleId: integer("custom_role_id"),
-  teamId: integer("team_id"),
+  companyId: integer("company_id").references(() => companiesTable.id, { onDelete: "set null" }),
+  customRoleId: integer("custom_role_id").references(() => rolesTable.id, { onDelete: "set null" }),
+  teamId: integer("team_id").references(() => teamsTable.id, { onDelete: "set null" }),
   avatarUrl: text("avatar_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
