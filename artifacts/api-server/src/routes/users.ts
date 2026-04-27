@@ -137,6 +137,10 @@ router.patch("/users/:id", async (req, res): Promise<void> => {
   res.json(UpdateUserResponse.parse(user));
 });
 
+// "Delete" from the Users page is actually a kick: the user is removed from
+// the company (companyId / customRoleId / teamId cleared) but their account
+// is preserved so they can still log in and accept new invitations elsewhere.
+// Only managers can kick. The owner of the company cannot be kicked.
 router.delete("/users/:id", async (req, res): Promise<void> => {
   const requester = await requireUser(req, res);
   if (!requester) return;
@@ -150,7 +154,7 @@ router.delete("/users/:id", async (req, res): Promise<void> => {
     return;
   }
   if (params.data.id === requester.id) {
-    res.status(400).json({ error: "Cannot delete yourself" });
+    res.status(400).json({ error: "Cannot remove yourself" });
     return;
   }
   const target = await loadSameTenantUser(params.data.id, requester.companyId);
@@ -158,7 +162,16 @@ router.delete("/users/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "User not found" });
     return;
   }
-  await db.delete(usersTable).where(eq(usersTable.id, target.id));
+  // Protect the company owner from being kicked from their own company.
+  const [company] = await db.select().from(companiesTable).where(eq(companiesTable.id, requester.companyId));
+  if (company && company.ownerId === target.id) {
+    res.status(400).json({ error: "Cannot remove the company owner" });
+    return;
+  }
+  await db
+    .update(usersTable)
+    .set({ companyId: null, customRoleId: null, teamId: null })
+    .where(eq(usersTable.id, target.id));
   res.sendStatus(204);
 });
 
