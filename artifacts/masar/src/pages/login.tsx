@@ -6,11 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link, useLocation } from "wouter";
-import { Loader2, LayoutDashboard } from "lucide-react";
+import { Loader2, LayoutDashboard, Languages } from "lucide-react";
 
 export function Login() {
   const { login } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang, setLang } = useLanguage();
+  const toggleLang = () => setLang(lang === "ar" ? "en" : "ar");
   const [, navigate] = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,7 +33,20 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sidebar to-sidebar/80 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sidebar to-sidebar/80 p-4 relative">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={toggleLang}
+        className="absolute top-4 end-4 text-white hover:bg-white/10 gap-1.5"
+        data-testid="button-toggle-language"
+        aria-label="Toggle language"
+      >
+        <Languages className="h-4 w-4" />
+        <span className="text-xs font-medium">{lang === "ar" ? "EN" : "AR"}</span>
+      </Button>
+
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-sidebar-primary flex items-center justify-center shadow-lg">
