@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, inArray, or } from "drizzle-orm";
-import { db, tasksTable, projectsTable, taskAssigneesTable, usersTable, teamsTable } from "@workspace/db";
+import { db, tasksTable, projectsTable, taskAssigneesTable, usersTable, teamsTable, notificationsTable } from "@workspace/db";
 import { requireUser, requirePermission } from "../lib/scope";
 import {
   CreateTaskBody,
@@ -300,6 +300,30 @@ router.post("/tasks/:id/review", async (req, res): Promise<void> => {
     .where(eq(tasksTable.id, params.data.id))
     .returning();
   const hydrated = await hydrateTask(task);
+
+  // Notify everyone who worked on this task that the manager reviewed it.
+  const recipients = new Set<number>();
+  if (task.assigneeId) recipients.add(task.assigneeId);
+  for (const uid of hydrated.assigneeIds) recipients.add(uid);
+  recipients.delete(user.id); // do not notify the reviewing manager themselves
+  if (recipients.size > 0) {
+    const isApproved = parsed.data.reviewStatus === "approved";
+    const title = isApproved ? "تمت الموافقة على مهمتك" : "تم رفض مهمتك";
+    const message = isApproved
+      ? `وافق ${user.name} على مهمتك "${task.title}".`
+      : `رفض ${user.name} مهمتك "${task.title}". الرجاء المراجعة.`;
+    await db.insert(notificationsTable).values(
+      Array.from(recipients).map(uid => ({
+        userId: uid,
+        actorUserId: user.id,
+        companyId: user.companyId ?? null,
+        title,
+        message,
+        type: "task_updated" as const,
+      }))
+    );
+  }
+
   res.json(GetTaskResponse.parse(hydrated));
 });
 

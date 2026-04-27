@@ -99,10 +99,6 @@ export function Login() {
               </Link>
             </div>
 
-            <div className="mt-4 p-3 bg-muted rounded-lg text-xs text-muted-foreground">
-              <p className="font-medium mb-1">{t("auth.demo_account")}</p>
-              <p dir="ltr" className="text-left">salman@masar.sa / masar123</p>
-            </div>
           </CardContent>
         </Card>
       </div>
