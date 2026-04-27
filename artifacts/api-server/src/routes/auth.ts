@@ -261,6 +261,41 @@ authRouter.patch("/password", async (req: Request, res: Response) => {
   }
 });
 
+authRouter.patch("/active-company", async (req: Request, res: Response) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+  const { companyId } = req.body as { companyId?: number | string };
+  const cid = typeof companyId === "string" ? parseInt(companyId, 10) : companyId;
+  if (!cid || !Number.isFinite(cid)) {
+    res.status(400).json({ error: "معرف الشركة مطلوب" });
+    return;
+  }
+  try {
+    const [co] = await db.select().from(companiesTable).where(eq(companiesTable.id, cid)).limit(1);
+    if (!co) {
+      res.status(404).json({ error: "الشركة غير موجودة" });
+      return;
+    }
+    // Only allow switching to a company the user owns
+    if (co.ownerId !== req.session.userId) {
+      res.status(403).json({ error: "لا يمكنك التبديل إلى شركة لا تملكها" });
+      return;
+    }
+    // Clear customRoleId on company switch — custom roles are tenant-bound
+    // and a stale role from another company must not carry permissions over.
+    const [updated] = await db
+      .update(usersTable)
+      .set({ companyId: cid, customRoleId: null })
+      .where(eq(usersTable.id, req.session.userId))
+      .returning();
+    res.json({ user: stripPassword(updated) });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});
+
 authRouter.get("/me", async (req: Request, res: Response) => {
   if (!req.session.userId) {
     res.status(401).json({ error: "غير مسجل الدخول" });

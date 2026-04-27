@@ -265,6 +265,7 @@ const translations: Record<string, Record<Lang, string>> = {
   "invitations.no_incoming":   { ar: "لا توجد دعوات حتى الآن",   en: "No invitations yet" },
   "invitations.send_title":    { ar: "إرسال دعوة",                en: "Send Invitation" },
   "invitations.send_desc":     { ar: "ادعُ شخصاً للانضمام إلى شركتك عن طريق بريده الإلكتروني أو اسم مستخدمه", en: "Invite someone to your company by email or @username" },
+  "invitations.inviting_to":   { ar: "الدعوة إلى:",                                                          en: "Inviting to:" },
   "invitations.send_input":    { ar: "البريد الإلكتروني أو @اسم_المستخدم", en: "Email or @username" },
   "invitations.outgoing_title":{ ar: "الدعوات المرسلة",           en: "Sent Invitations" },
   "invitations.outgoing_desc": { ar: "متابعة حالة الدعوات التي أرسلتها", en: "Track the status of invitations you sent" },
@@ -351,6 +352,8 @@ const translations: Record<string, Record<Lang, string>> = {
   "companies.owned_by":        { ar: "الشركات التي أملكها",         en: "Companies I Own" },
   "companies.member_badge":    { ar: "عضو",                          en: "Member" },
   "companies.no_member_hint":  { ar: "اقبل دعوة للانضمام إلى شركة", en: "Accept an invitation to join a company" },
+  "companies.active_badge":    { ar: "النشطة",                       en: "Active" },
+  "companies.set_active":      { ar: "تعيين كنشطة",                  en: "Set as Active" },
 
   // Teams - manage members
   "teams.manage_members":  { ar: "إدارة الأعضاء",          en: "Manage Members" },
@@ -388,6 +391,10 @@ const translations: Record<string, Record<Lang, string>> = {
   "dashboard.manager_subtitle":    { ar: "نظرة شاملة على أداء الفريق والمشاريع", en: "Comprehensive view of team performance and projects" },
   "dashboard.member_title":        { ar: "لوحة إنجازاتي",        en: "My Productivity Board" },
   "dashboard.member_subtitle":     { ar: "نظرة سريعة على مهامك وأدائك", en: "Quick overview of your tasks and performance" },
+  "dashboard.no_company_title":    { ar: "لا توجد شركة نشطة",            en: "No Active Company" },
+  "dashboard.no_company_desc":     { ar: "أنشئ شركة جديدة أو اقبل دعوة للانضمام إلى شركة قائمة لتبدأ في إدارة المشاريع والمهام.", en: "Create a new company or accept an invitation to an existing one to start managing projects and tasks." },
+  "dashboard.go_companies":        { ar: "إدارة الشركات",                 en: "Manage Companies" },
+  "dashboard.go_invitations":      { ar: "عرض الدعوات",                   en: "View Invitations" },
   "dashboard.review_queue_cta":    { ar: "مراجعة المهام المكتملة", en: "Review Completed Tasks" },
   "dashboard.go_to_review":        { ar: "فتح قائمة المراجعة",   en: "Open Review Queue" },
 

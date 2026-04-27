@@ -3,6 +3,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 import { teamsTable } from "./teams";
+import { companiesTable } from "./companies";
 
 export const projectsTable = pgTable("projects", {
   id: serial("id").primaryKey(),
@@ -12,6 +13,7 @@ export const projectsTable = pgTable("projects", {
   priority: text("priority", { enum: ["low", "medium", "high", "critical"] }).notNull().default("medium"),
   managerId: integer("manager_id").references(() => usersTable.id, { onDelete: "set null" }),
   teamId: integer("team_id").references(() => teamsTable.id, { onDelete: "set null" }),
+  companyId: integer("company_id").references(() => companiesTable.id, { onDelete: "cascade" }),
   startDate: timestamp("start_date", { withTimezone: true }),
   endDate: timestamp("end_date", { withTimezone: true }),
   progress: integer("progress").notNull().default(0),

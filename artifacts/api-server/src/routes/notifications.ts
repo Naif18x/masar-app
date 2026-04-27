@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, notificationsTable } from "@workspace/db";
+import { requireUser } from "../lib/scope";
 import {
   CreateNotificationBody,
   MarkNotificationReadParams,
@@ -10,12 +11,20 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/notifications", async (_req, res): Promise<void> => {
-  const notifications = await db.select().from(notificationsTable).orderBy(notificationsTable.createdAt);
+router.get("/notifications", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  const notifications = await db
+    .select()
+    .from(notificationsTable)
+    .where(eq(notificationsTable.userId, user.id))
+    .orderBy(notificationsTable.createdAt);
   res.json(ListNotificationsResponse.parse(notifications));
 });
 
 router.post("/notifications", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
   const parsed = CreateNotificationBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -26,6 +35,8 @@ router.post("/notifications", async (req, res): Promise<void> => {
 });
 
 router.patch("/notifications/:id/read", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
   const params = MarkNotificationReadParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -34,7 +45,7 @@ router.patch("/notifications/:id/read", async (req, res): Promise<void> => {
   const [notification] = await db
     .update(notificationsTable)
     .set({ isRead: true })
-    .where(eq(notificationsTable.id, params.data.id))
+    .where(and(eq(notificationsTable.id, params.data.id), eq(notificationsTable.userId, user.id)))
     .returning();
   if (!notification) {
     res.status(404).json({ error: "Notification not found" });

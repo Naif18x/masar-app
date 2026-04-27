@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { db, tasksTable, projectsTable } from "@workspace/db";
+import { requireUser, requirePermission } from "../lib/scope";
 import {
   CreateTaskBody,
   UpdateTaskBody,
@@ -24,25 +25,64 @@ async function recalcProjectProgress(projectId: number) {
   await db.update(projectsTable).set({ progress }).where(eq(projectsTable.id, projectId));
 }
 
-router.get("/tasks", async (req, res): Promise<void> => {
-  const { assigneeId, projectId, reviewQueue } = req.query;
+async function getCompanyProjectIds(companyId: number): Promise<number[]> {
+  const rows = await db.select({ id: projectsTable.id }).from(projectsTable).where(eq(projectsTable.companyId, companyId));
+  return rows.map(r => r.id);
+}
 
-  const conditions = [];
+router.get("/tasks", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!user.companyId) {
+    res.json([]);
+    return;
+  }
+
+  const { assigneeId, projectId, reviewQueue } = req.query;
+  const companyProjectIds = await getCompanyProjectIds(user.companyId);
+
+  if (companyProjectIds.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const conditions = [inArray(tasksTable.projectId, companyProjectIds)];
   if (assigneeId) conditions.push(eq(tasksTable.assigneeId, parseInt(assigneeId as string, 10)));
-  if (projectId) conditions.push(eq(tasksTable.projectId, parseInt(projectId as string, 10)));
+  if (projectId) {
+    const pid = parseInt(projectId as string, 10);
+    if (!companyProjectIds.includes(pid)) {
+      res.json([]);
+      return;
+    }
+    conditions.push(eq(tasksTable.projectId, pid));
+  }
   if (reviewQueue === "true") conditions.push(eq(tasksTable.status, "completed"));
 
-  const tasks = conditions.length > 0
-    ? await db.select().from(tasksTable).where(conditions.length === 1 ? conditions[0] : and(...conditions)).orderBy(tasksTable.createdAt)
-    : await db.select().from(tasksTable).orderBy(tasksTable.createdAt);
-
+  const tasks = await db.select().from(tasksTable).where(and(...conditions)).orderBy(tasksTable.createdAt);
   res.json(ListTasksResponse.parse(tasks));
 });
 
 router.post("/tasks", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!user.companyId) {
+    res.status(403).json({ error: "You must belong to a company" });
+    return;
+  }
+  if (!(await requirePermission(req, res, user, "create_tasks"))) return;
   const parsed = CreateTaskBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  // A task must belong to a project (which carries tenancy).
+  if (!parsed.data.projectId) {
+    res.status(400).json({ error: "projectId is required" });
+    return;
+  }
+  const [proj] = await db.select().from(projectsTable).where(eq(projectsTable.id, parsed.data.projectId));
+  if (!proj || proj.companyId !== user.companyId) {
+    res.status(403).json({ error: "Project does not belong to your company" });
     return;
   }
   const [task] = await db.insert(tasksTable).values(parsed.data).returning();
@@ -52,13 +92,25 @@ router.post("/tasks", async (req, res): Promise<void> => {
   res.status(201).json(GetTaskResponse.parse(task));
 });
 
+async function ensureTaskInCompany(taskId: number, companyId: number) {
+  const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, taskId));
+  if (!task) return null;
+  // A task without a project cannot be tenant-attributed; deny by default.
+  if (!task.projectId) return null;
+  const [proj] = await db.select().from(projectsTable).where(eq(projectsTable.id, task.projectId));
+  if (!proj || proj.companyId !== companyId) return null;
+  return task;
+}
+
 router.get("/tasks/:id", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
   const params = GetTaskParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, params.data.id));
+  const task = user.companyId ? await ensureTaskInCompany(params.data.id, user.companyId) : null;
   if (!task) {
     res.status(404).json({ error: "Task not found" });
     return;
@@ -67,6 +119,8 @@ router.get("/tasks/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/tasks/:id", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
   const params = UpdateTaskParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -77,18 +131,59 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [task] = await db.update(tasksTable).set(parsed.data).where(eq(tasksTable.id, params.data.id)).returning();
-  if (!task) {
+  const existing = user.companyId ? await ensureTaskInCompany(params.data.id, user.companyId) : null;
+  if (!existing) {
     res.status(404).json({ error: "Task not found" });
     return;
   }
-  if (task.projectId && parsed.data.status !== undefined) {
-    await recalcProjectProgress(task.projectId);
+  // Disallow orphaning a task; if reassigning, ensure destination project belongs to same tenant.
+  if ("projectId" in parsed.data) {
+    const newPid = parsed.data.projectId;
+    if (!newPid) {
+      res.status(400).json({ error: "projectId cannot be null" });
+      return;
+    }
+    if (newPid !== existing.projectId) {
+      const [destProj] = await db.select().from(projectsTable).where(eq(projectsTable.id, newPid));
+      if (!destProj || destProj.companyId !== user.companyId) {
+        res.status(403).json({ error: "Destination project does not belong to your company" });
+        return;
+      }
+    }
   }
+  const [task] = await db.update(tasksTable).set(parsed.data).where(eq(tasksTable.id, params.data.id)).returning();
+  if (task.projectId) await recalcProjectProgress(task.projectId);
   res.json(UpdateTaskResponse.parse(task));
 });
 
+router.delete("/tasks/:id", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!(await requirePermission(req, res, user, "delete_tasks"))) return;
+  const params = DeleteTaskParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const existing = user.companyId ? await ensureTaskInCompany(params.data.id, user.companyId) : null;
+  if (!existing) {
+    res.status(404).json({ error: "Task not found" });
+    return;
+  }
+  const projectId = existing.projectId;
+  await db.delete(tasksTable).where(eq(tasksTable.id, params.data.id));
+  if (projectId) await recalcProjectProgress(projectId);
+  res.sendStatus(204);
+});
+
 router.post("/tasks/:id/review", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  // Reviewing tasks is a manager-only action.
+  if (user.role !== "manager") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const params = ReviewTaskParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -99,42 +194,17 @@ router.post("/tasks/:id/review", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-
-  const updateData: Record<string, unknown> = { reviewStatus: parsed.data.reviewStatus };
-  if (parsed.data.reviewStatus === "rejected") {
-    updateData.status = "in_progress";
+  const existing = user.companyId ? await ensureTaskInCompany(params.data.id, user.companyId) : null;
+  if (!existing) {
+    res.status(404).json({ error: "Task not found" });
+    return;
   }
-
   const [task] = await db
     .update(tasksTable)
-    .set(updateData)
+    .set({ reviewStatus: parsed.data.reviewStatus })
     .where(eq(tasksTable.id, params.data.id))
     .returning();
-  if (!task) {
-    res.status(404).json({ error: "Task not found" });
-    return;
-  }
-  if (task.projectId) {
-    await recalcProjectProgress(task.projectId);
-  }
   res.json(GetTaskResponse.parse(task));
-});
-
-router.delete("/tasks/:id", async (req, res): Promise<void> => {
-  const params = DeleteTaskParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: params.error.message });
-    return;
-  }
-  const [task] = await db.delete(tasksTable).where(eq(tasksTable.id, params.data.id)).returning();
-  if (!task) {
-    res.status(404).json({ error: "Task not found" });
-    return;
-  }
-  if (task.projectId) {
-    await recalcProjectProgress(task.projectId);
-  }
-  res.sendStatus(204);
 });
 
 export default router;

@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { FolderKanban, CheckSquare, Users, Clock, TrendingUp, Activity, ClipboardCheck, AlertCircle, Loader2 } from "lucide-react";
+import { FolderKanban, CheckSquare, Users, Clock, TrendingUp, Activity, ClipboardCheck, AlertCircle, Loader2, Building2 } from "lucide-react";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
 import { useLocation } from "wouter";
@@ -24,6 +24,30 @@ interface MemberSummary {
   pendingReview: number;
 }
 
+function NoCompanyEmptyState() {
+  const { t } = useLanguage();
+  const [, navigate] = useLocation();
+  return (
+    <Card className="border-dashed">
+      <CardContent className="py-16 text-center space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 flex items-center justify-center">
+          <Building2 className="h-8 w-8 text-primary" />
+        </div>
+        <div>
+          <h2 className="text-xl font-semibold">{t("dashboard.no_company_title")}</h2>
+          <p className="text-muted-foreground text-sm mt-1 max-w-md mx-auto">
+            {t("dashboard.no_company_desc")}
+          </p>
+        </div>
+        <div className="flex gap-2 justify-center pt-2">
+          <Button onClick={() => navigate("/companies")}>{t("dashboard.go_companies")}</Button>
+          <Button variant="outline" onClick={() => navigate("/invitations")}>{t("dashboard.go_invitations")}</Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function MemberDashboard() {
   const { t } = useLanguage();
   const [, navigate] = useLocation();
@@ -40,6 +64,8 @@ function MemberDashboard() {
       .catch(() => setSummary(null))
       .finally(() => setLoading(false));
   }, [user]);
+
+  if (user && !user.companyId) return <NoCompanyEmptyState />;
 
   const cards = [
     { label: t("dashboard.my_tasks"), value: summary?.myTasks ?? 0, sub: t("dashboard.my_tasks_sub"), icon: CheckSquare, color: "text-primary", href: "/tasks" },
@@ -155,6 +181,7 @@ function MemberDashboard() {
 function ManagerDashboard() {
   const { t } = useLanguage();
   const [, navigate] = useLocation();
+  const { user } = useAuth();
   const { data: summary, isLoading: summaryLoading } = useGetDashboardSummary();
   const { data: activity, isLoading: activityLoading } = useGetRecentActivity();
   const { data: performance, isLoading: perfLoading } = useGetTeamPerformance();
@@ -172,6 +199,8 @@ function ManagerDashboard() {
     completed: p.completedTasks,
     total: p.totalTasks,
   })) ?? [];
+
+  if (user && !user.companyId) return <NoCompanyEmptyState />;
 
   const statCards = [
     { label: t("dashboard.total_projects"), value: summary?.totalProjects ?? 0, sub: `${summary?.activeProjects ?? 0} ${t("projects.active")}`, icon: FolderKanban, color: "text-primary", href: "/projects" },

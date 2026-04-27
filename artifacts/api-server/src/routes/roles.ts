@@ -87,11 +87,17 @@ rolesRouter.delete("/:id", async (req: Request, res: Response) => {
   if (!userId) return;
   try {
     const user = await getUser(userId);
-    if (!user || !canManageRoles(user)) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (!user || !canManageRoles(user) || !user.companyId) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
     const id = parseInt(req.params.id);
-    await db.update(usersTable).set({ customRoleId: null }).where(eq(usersTable.customRoleId, id));
-    const [role] = await db.delete(rolesTable).where(and(eq(rolesTable.id, id), eq(rolesTable.companyId, user.companyId!))).returning();
-    if (!role) { res.status(404).json({ error: "Role not found" }); return; }
+    // Verify the role belongs to the requester's company before any side-effects.
+    const [target] = await db.select().from(rolesTable).where(and(eq(rolesTable.id, id), eq(rolesTable.companyId, user.companyId))).limit(1);
+    if (!target) { res.status(404).json({ error: "Role not found" }); return; }
+    // Now safely null out customRoleId only for users in the same company.
+    await db.update(usersTable).set({ customRoleId: null }).where(and(eq(usersTable.customRoleId, id), eq(usersTable.companyId, user.companyId)));
+    await db.delete(rolesTable).where(and(eq(rolesTable.id, id), eq(rolesTable.companyId, user.companyId)));
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: "Failed to delete role" });
@@ -103,9 +109,29 @@ rolesRouter.post("/assign", async (req: Request, res: Response) => {
   if (!userId) return;
   try {
     const user = await getUser(userId);
-    if (!user || !canManageRoles(user)) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (!user || !canManageRoles(user) || !user.companyId) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
     const { targetUserId, roleId } = req.body as { targetUserId?: number; roleId?: number | null };
     if (!targetUserId) { res.status(400).json({ error: "targetUserId required" }); return; }
+
+    // Target must belong to the same company as the requester.
+    const [target] = await db.select().from(usersTable).where(eq(usersTable.id, targetUserId)).limit(1);
+    if (!target || !target.companyId || target.companyId !== user.companyId) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    // If a role is being assigned, it must also belong to the same company.
+    if (roleId != null) {
+      const [role] = await db.select().from(rolesTable).where(eq(rolesTable.id, roleId)).limit(1);
+      if (!role || !role.companyId || role.companyId !== user.companyId) {
+        res.status(404).json({ error: "Role not found" });
+        return;
+      }
+    }
+
     await db.update(usersTable).set({ customRoleId: roleId ?? null }).where(eq(usersTable.id, targetUserId));
     res.json({ ok: true });
   } catch {

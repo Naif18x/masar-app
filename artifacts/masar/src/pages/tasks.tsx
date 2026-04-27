@@ -54,7 +54,8 @@ type TaskForm = z.infer<typeof taskSchema>;
 
 export function Tasks() {
   const { t } = useLanguage();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const canCreateTasks = hasPermission("create_tasks");
   const isManager = user?.role === "manager";
 
   const [open, setOpen] = useState(false);
@@ -213,10 +214,12 @@ export function Tasks() {
           <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("tasks.title")}</h1>
           <p className="text-muted-foreground mt-1">{t("tasks.subtitle")}</p>
         </div>
-        <Button onClick={() => setOpen(true)} data-testid="button-create-task">
-          <Plus className="h-4 w-4 me-2" />
-          {t("tasks.new")}
-        </Button>
+        {canCreateTasks && (
+          <Button onClick={() => setOpen(true)} data-testid="button-create-task">
+            <Plus className="h-4 w-4 me-2" />
+            {t("tasks.new")}
+          </Button>
+        )}
       </div>
 
       {/* Filters row */}

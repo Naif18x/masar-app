@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from "@/components/ui/label";
 import {
   Building2, Plus, Send, Users, Loader2, Trash2,
-  CheckCircle, UserPlus, Crown, Mail, Eye
+  CheckCircle, UserPlus, Crown, Mail, Eye, UserCircle, MapPin
 } from "lucide-react";
 
 interface CompanyMember {
@@ -29,6 +29,7 @@ function CompanyCard({
   inviteInput, setInviteInput,
   inviteLoading, onInvite,
   inviteMessage, deleteLoading, onDelete,
+  isActive, onSetActive, switchingActive,
 }: {
   company: Company;
   user: ReturnType<typeof useAuth>["user"];
@@ -41,10 +42,13 @@ function CompanyCard({
   inviteMessage: { ok: boolean; msg: string } | null;
   deleteLoading: boolean;
   onDelete: () => void;
+  isActive: boolean;
+  onSetActive: () => void;
+  switchingActive: boolean;
 }) {
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="bg-sidebar/30 border-b border-sidebar-border">
+    <Card className={`overflow-hidden ${isActive ? "ring-2 ring-primary/60 border-primary/40" : ""}`}>
+      <CardHeader className={isActive ? "bg-primary/10 border-b border-primary/20" : "bg-sidebar/30 border-b border-sidebar-border"}>
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -53,6 +57,11 @@ function CompanyCard({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <CardTitle className="text-lg">{company.name}</CardTitle>
+                {isActive && (
+                  <Badge variant="default" className="text-[10px] gap-1 py-0 bg-primary">
+                    <MapPin className="h-2.5 w-2.5" />{t("companies.active_badge")}
+                  </Badge>
+                )}
                 {company.isOwner ? (
                   <Badge variant="secondary" className="text-[10px] gap-1 py-0">
                     <Crown className="h-2.5 w-2.5" />{t("companies.owner_badge")}
@@ -69,15 +78,29 @@ function CompanyCard({
               </CardDescription>
             </div>
           </div>
-          {company.isOwner && (
-            <Button
-              variant="ghost" size="icon"
-              className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 flex-shrink-0"
-              onClick={onDelete} disabled={deleteLoading}
-            >
-              {deleteLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-            </Button>
-          )}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {company.isOwner && !isActive && (
+              <Button
+                variant="outline" size="sm"
+                onClick={onSetActive}
+                disabled={switchingActive}
+                className="gap-1.5"
+              >
+                {switchingActive
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  : <><MapPin className="h-3.5 w-3.5" />{t("companies.set_active")}</>}
+              </Button>
+            )}
+            {company.isOwner && (
+              <Button
+                variant="ghost" size="icon"
+                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                onClick={onDelete} disabled={deleteLoading}
+              >
+                {deleteLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              </Button>
+            )}
+          </div>
         </div>
       </CardHeader>
 
@@ -89,11 +112,14 @@ function CompanyCard({
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {company.members.map(member => {
-                const avatar = member.avatarUrl ?? `https://i.pravatar.cc/150?u=${member.email}`;
                 return (
                   <div key={member.id} className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-muted/50 transition-colors">
-                    <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
-                      <img src={avatar} alt={member.name} className="w-full h-full object-cover" />
+                    <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-muted flex items-center justify-center">
+                      {member.avatarUrl ? (
+                        <img src={member.avatarUrl} alt={member.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <UserCircle className="w-6 h-6 text-muted-foreground" />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium truncate">{member.name}</p>
@@ -155,7 +181,7 @@ function CompanyCard({
 }
 
 export function Companies() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { t, lang } = useLanguage();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
@@ -170,6 +196,22 @@ export function Companies() {
   const [inviteMessages, setInviteMessages] = useState<Record<number, { ok: boolean; msg: string }>>({});
 
   const [deleteLoading, setDeleteLoading] = useState<number | null>(null);
+  const [switchingActiveId, setSwitchingActiveId] = useState<number | null>(null);
+
+  const handleSetActive = async (companyId: number) => {
+    setSwitchingActiveId(companyId);
+    try {
+      await apiFetch("/api/auth/active-company", {
+        method: "PATCH",
+        body: JSON.stringify({ companyId }),
+      });
+      await refreshUser();
+      window.location.reload();
+    } catch {
+    } finally {
+      setSwitchingActiveId(null);
+    }
+  };
 
   const fetchCompanies = useCallback(async () => {
     setLoading(true);
@@ -303,6 +345,9 @@ export function Companies() {
                     inviteMessage={inviteMessages[company.id] ?? null}
                     deleteLoading={deleteLoading === company.id}
                     onDelete={() => handleDelete(company.id)}
+                    isActive={user?.companyId === company.id}
+                    onSetActive={() => handleSetActive(company.id)}
+                    switchingActive={switchingActiveId === company.id}
                   />
                 ))}
               </div>
@@ -329,6 +374,9 @@ export function Companies() {
                     inviteMessage={null}
                     deleteLoading={false}
                     onDelete={() => {}}
+                    isActive={user?.companyId === company.id}
+                    onSetActive={() => {}}
+                    switchingActive={false}
                   />
                 ))}
               </div>

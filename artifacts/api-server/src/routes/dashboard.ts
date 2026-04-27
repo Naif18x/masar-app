@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq, count, sql } from "drizzle-orm";
+import { eq, and, count, sql, inArray } from "drizzle-orm";
 import { db, projectsTable, tasksTable, usersTable, teamsTable } from "@workspace/db";
+import { requireUser } from "../lib/scope";
 import {
   GetDashboardSummaryResponse,
   GetRecentActivityResponse,
@@ -11,26 +12,54 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/dashboard/summary", async (_req, res): Promise<void> => {
+const EMPTY_SUMMARY = {
+  totalProjects: 0, activeProjects: 0, completedProjects: 0,
+  totalTasks: 0, completedTasks: 0, overdueTasks: 0, inProgressTasks: 0,
+  totalTeamMembers: 0, totalTeams: 0,
+};
+
+const EMPTY_TASK_STATS = {
+  todo: 0, inProgress: 0, completed: 0, overdue: 0,
+  byPriority: { low: 0, medium: 0, high: 0, critical: 0 },
+};
+
+async function getCompanyProjectIds(companyId: number): Promise<number[]> {
+  const rows = await db.select({ id: projectsTable.id }).from(projectsTable).where(eq(projectsTable.companyId, companyId));
+  return rows.map(r => r.id);
+}
+
+router.get("/dashboard/summary", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!user.companyId) {
+    res.json(GetDashboardSummaryResponse.parse(EMPTY_SUMMARY));
+    return;
+  }
+
   const [projectStats] = await db
     .select({
       total: count(),
       active: sql<number>`count(*) filter (where status = 'active')`,
       completed: sql<number>`count(*) filter (where status = 'completed')`,
     })
-    .from(projectsTable);
+    .from(projectsTable)
+    .where(eq(projectsTable.companyId, user.companyId));
 
-  const [taskStats] = await db
-    .select({
-      total: count(),
-      completed: sql<number>`count(*) filter (where status = 'completed')`,
-      overdue: sql<number>`count(*) filter (where status = 'overdue')`,
-      inProgress: sql<number>`count(*) filter (where status = 'in_progress')`,
-    })
-    .from(tasksTable);
+  const projectIds = await getCompanyProjectIds(user.companyId);
+  const taskStats = projectIds.length > 0
+    ? (await db
+        .select({
+          total: count(),
+          completed: sql<number>`count(*) filter (where status = 'completed')`,
+          overdue: sql<number>`count(*) filter (where status = 'overdue')`,
+          inProgress: sql<number>`count(*) filter (where status = 'in_progress')`,
+        })
+        .from(tasksTable)
+        .where(inArray(tasksTable.projectId, projectIds)))[0]
+    : { total: 0, completed: 0, overdue: 0, inProgress: 0 };
 
-  const [memberCount] = await db.select({ total: count() }).from(usersTable);
-  const [teamCount] = await db.select({ total: count() }).from(teamsTable);
+  const [memberCount] = await db.select({ total: count() }).from(usersTable).where(eq(usersTable.companyId, user.companyId));
+  const [teamCount] = await db.select({ total: count() }).from(teamsTable).where(eq(teamsTable.companyId, user.companyId));
 
   const summary = {
     totalProjects: Number(projectStats?.total ?? 0),
@@ -47,7 +76,19 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   res.json(GetDashboardSummaryResponse.parse(summary));
 });
 
-router.get("/dashboard/activity", async (_req, res): Promise<void> => {
+router.get("/dashboard/activity", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!user.companyId) {
+    res.json([]);
+    return;
+  }
+  const projectIds = await getCompanyProjectIds(user.companyId);
+  if (projectIds.length === 0) {
+    res.json([]);
+    return;
+  }
+
   const recentTasks = await db
     .select({
       id: tasksTable.id,
@@ -59,6 +100,7 @@ router.get("/dashboard/activity", async (_req, res): Promise<void> => {
     })
     .from(tasksTable)
     .leftJoin(usersTable, eq(tasksTable.assigneeId, usersTable.id))
+    .where(inArray(tasksTable.projectId, projectIds))
     .orderBy(sql`tasks.updated_at desc`)
     .limit(5);
 
@@ -73,6 +115,7 @@ router.get("/dashboard/activity", async (_req, res): Promise<void> => {
     })
     .from(projectsTable)
     .leftJoin(usersTable, eq(projectsTable.managerId, usersTable.id))
+    .where(eq(projectsTable.companyId, user.companyId))
     .orderBy(sql`projects.updated_at desc`)
     .limit(5);
 
@@ -83,27 +126,38 @@ router.get("/dashboard/activity", async (_req, res): Promise<void> => {
   res.json(GetRecentActivityResponse.parse(allActivity));
 });
 
-router.get("/dashboard/performance", async (_req, res): Promise<void> => {
-  const users = await db.select().from(usersTable);
+router.get("/dashboard/performance", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!user.companyId) {
+    res.json([]);
+    return;
+  }
+  const users = await db.select().from(usersTable).where(eq(usersTable.companyId, user.companyId));
+  const projectIds = await getCompanyProjectIds(user.companyId);
 
   const performance = await Promise.all(
-    users.map(async (user) => {
-      const [stats] = await db
+    users.map(async (u) => {
+      const conditions = projectIds.length > 0
+        ? and(eq(tasksTable.assigneeId, u.id), inArray(tasksTable.projectId, projectIds))
+        : eq(tasksTable.assigneeId, u.id);
+
+      const [stats] = projectIds.length > 0 ? await db
         .select({
           total: count(),
           completed: sql<number>`count(*) filter (where status = 'completed')`,
           overdue: sql<number>`count(*) filter (where status = 'overdue')`,
         })
         .from(tasksTable)
-        .where(eq(tasksTable.assigneeId, user.id));
+        .where(conditions) : [{ total: 0, completed: 0, overdue: 0 }];
 
       const total = Number(stats?.total ?? 0);
       const completed = Number(stats?.completed ?? 0);
       const overdue = Number(stats?.overdue ?? 0);
 
       return {
-        userId: user.id,
-        userName: user.name,
+        userId: u.id,
+        userName: u.name,
         completedTasks: completed,
         totalTasks: total,
         completionRate: total > 0 ? Math.round((completed / total) * 100) / 100 : 0,
@@ -115,7 +169,19 @@ router.get("/dashboard/performance", async (_req, res): Promise<void> => {
   res.json(GetTeamPerformanceResponse.parse(performance));
 });
 
-router.get("/dashboard/task-stats", async (_req, res): Promise<void> => {
+router.get("/dashboard/task-stats", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!user.companyId) {
+    res.json(GetTaskStatsResponse.parse(EMPTY_TASK_STATS));
+    return;
+  }
+  const projectIds = await getCompanyProjectIds(user.companyId);
+  if (projectIds.length === 0) {
+    res.json(GetTaskStatsResponse.parse(EMPTY_TASK_STATS));
+    return;
+  }
+
   const [stats] = await db
     .select({
       todo: sql<number>`count(*) filter (where status = 'todo')`,
@@ -127,7 +193,8 @@ router.get("/dashboard/task-stats", async (_req, res): Promise<void> => {
       highPriority: sql<number>`count(*) filter (where priority = 'high')`,
       criticalPriority: sql<number>`count(*) filter (where priority = 'critical')`,
     })
-    .from(tasksTable);
+    .from(tasksTable)
+    .where(inArray(tasksTable.projectId, projectIds));
 
   const taskStats = {
     todo: Number(stats?.todo ?? 0),
@@ -146,12 +213,31 @@ router.get("/dashboard/task-stats", async (_req, res): Promise<void> => {
 });
 
 router.get("/dashboard/member-summary", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
   const { userId } = req.query;
   if (!userId) {
     res.status(400).json({ error: "userId required" });
     return;
   }
   const uid = parseInt(userId as string, 10);
+  if (uid !== user.id) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  if (!user.companyId) {
+    res.json(GetMemberDashboardSummaryResponse.parse({
+      myTasks: 0, myCompleted: 0, myInProgress: 0, myOverdue: 0, completionRate: 0, pendingReview: 0,
+    }));
+    return;
+  }
+  const projectIds = await getCompanyProjectIds(user.companyId);
+  if (projectIds.length === 0) {
+    res.json(GetMemberDashboardSummaryResponse.parse({
+      myTasks: 0, myCompleted: 0, myInProgress: 0, myOverdue: 0, completionRate: 0, pendingReview: 0,
+    }));
+    return;
+  }
 
   const [stats] = await db
     .select({
@@ -162,7 +248,7 @@ router.get("/dashboard/member-summary", async (req, res): Promise<void> => {
       pendingReview: sql<number>`count(*) filter (where status = 'completed' and (review_status is null or review_status = 'pending'))`,
     })
     .from(tasksTable)
-    .where(eq(tasksTable.assigneeId, uid));
+    .where(and(eq(tasksTable.assigneeId, uid), inArray(tasksTable.projectId, projectIds)));
 
   const total = Number(stats?.myTasks ?? 0);
   const completed = Number(stats?.myCompleted ?? 0);

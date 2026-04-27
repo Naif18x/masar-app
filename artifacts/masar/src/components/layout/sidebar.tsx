@@ -58,7 +58,7 @@ export function Sidebar() {
     { href: "/invitations", label: t("nav.invitations"), icon: Mail, badge: pendingInvites },
   ];
 
-  const avatarUrl = user?.avatarUrl ?? `https://i.pravatar.cc/150?u=${user?.email ?? "user"}`;
+  const avatarUrl = user?.avatarUrl ?? null;
 
   return (
     <div className={cn(
@@ -201,8 +201,12 @@ export function Sidebar() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Link href="/profile" className="block">
-                  <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-sidebar-primary transition-all">
-                    <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
+                  <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0 cursor-pointer hover:ring-2 hover:ring-sidebar-primary transition-all flex items-center justify-center">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
+                    ) : (
+                      <UserCircle className="w-7 h-7 text-sidebar-foreground/60" />
+                    )}
                   </div>
                 </Link>
               </TooltipTrigger>
@@ -211,8 +215,12 @@ export function Sidebar() {
           ) : (
             <>
               <Link href="/profile" className="flex items-center gap-3 flex-1 min-w-0 group">
-                <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0 group-hover:ring-2 group-hover:ring-sidebar-primary transition-all">
-                  <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
+                <div className="w-9 h-9 rounded-full bg-sidebar-accent border border-sidebar-border overflow-hidden flex-shrink-0 group-hover:ring-2 group-hover:ring-sidebar-primary transition-all flex items-center justify-center">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt={user?.name ?? "User"} className="w-full h-full object-cover" />
+                  ) : (
+                    <UserCircle className="w-7 h-7 text-sidebar-foreground/60" />
+                  )}
                 </div>
                 <div className="flex flex-col overflow-hidden flex-1 min-w-0">
                   <span className="text-sm font-medium text-sidebar-foreground truncate group-hover:text-sidebar-primary transition-colors">{user?.name ?? "..."}</span>

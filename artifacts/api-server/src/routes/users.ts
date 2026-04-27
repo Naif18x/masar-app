@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, companiesTable } from "@workspace/db";
+import { requireUser } from "../lib/scope";
 import {
   CreateUserBody,
   UpdateUserBody,
@@ -15,30 +16,69 @@ import {
 const router: IRouter = Router();
 
 router.get("/users", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+
   const { companyId } = req.query;
-  const users = companyId
-    ? await db.select().from(usersTable).where(eq(usersTable.companyId, parseInt(companyId as string, 10))).orderBy(usersTable.createdAt)
-    : await db.select().from(usersTable).orderBy(usersTable.createdAt);
+  let scopeCompanyId: number | null = user.companyId ?? null;
+
+  if (typeof companyId === "string" && companyId.trim()) {
+    const requested = parseInt(companyId, 10);
+    if (Number.isFinite(requested)) {
+      const [co] = await db.select().from(companiesTable).where(eq(companiesTable.id, requested)).limit(1);
+      if (co && (co.ownerId === user.id || user.companyId === requested)) {
+        scopeCompanyId = requested;
+      } else {
+        res.status(403).json({ error: "Forbidden" });
+        return;
+      }
+    }
+  }
+
+  if (!scopeCompanyId) {
+    res.json([]);
+    return;
+  }
+
+  const users = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.companyId, scopeCompanyId))
+    .orderBy(usersTable.createdAt);
   res.json(ListUsersResponse.parse(users));
 });
 
 router.post("/users", async (req, res): Promise<void> => {
-  const parsed = CreateUserBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-  const [user] = await db.insert(usersTable).values(parsed.data).returning();
-  res.status(201).json(GetUserResponse.parse(user));
+  // Direct user creation is disabled — use /api/auth/register or invitation flow.
+  res.status(403).json({ error: "Forbidden" });
 });
 
+async function loadSameTenantUser(targetId: number, requesterCompanyId: number) {
+  const [target] = await db.select().from(usersTable).where(eq(usersTable.id, targetId));
+  if (!target) return null;
+  if (!target.companyId || target.companyId !== requesterCompanyId) return null;
+  return target;
+}
+
 router.get("/users/:id", async (req, res): Promise<void> => {
+  const requester = await requireUser(req, res);
+  if (!requester) return;
+  if (!requester.companyId) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
   const params = GetUserParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, params.data.id));
+  // Allow self-read regardless, otherwise must be same tenant.
+  let user = null;
+  if (params.data.id === requester.id) {
+    user = requester;
+  } else {
+    user = await loadSameTenantUser(params.data.id, requester.companyId);
+  }
   if (!user) {
     res.status(404).json({ error: "User not found" });
     return;
@@ -47,6 +87,12 @@ router.get("/users/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/users/:id", async (req, res): Promise<void> => {
+  const requester = await requireUser(req, res);
+  if (!requester) return;
+  if (!requester.companyId) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
   const params = UpdateUserParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -57,25 +103,62 @@ router.patch("/users/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [user] = await db.update(usersTable).set(parsed.data).where(eq(usersTable.id, params.data.id)).returning();
-  if (!user) {
+  // Only managers may patch other users; users may only patch themselves.
+  const isSelf = params.data.id === requester.id;
+  if (!isSelf && requester.role !== "manager") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  const target = isSelf ? requester : await loadSameTenantUser(params.data.id, requester.companyId);
+  if (!target) {
     res.status(404).json({ error: "User not found" });
     return;
   }
+
+  // Field-level authorization: members may only edit their own profile fields.
+  // Managers can also edit role/customRoleId/teamId for users in their company.
+  const SELF_ALLOWED = new Set(["name", "email", "username", "avatarUrl", "phone", "bio"]);
+  const MANAGER_EXTRA = new Set(["role", "customRoleId", "teamId"]);
+  const update: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(parsed.data as Record<string, unknown>)) {
+    if (SELF_ALLOWED.has(k)) {
+      update[k] = v;
+    } else if (requester.role === "manager" && MANAGER_EXTRA.has(k)) {
+      update[k] = v;
+    } // silently drop disallowed fields (companyId, password, etc.)
+  }
+  // companyId, password, and other privileged fields are never settable here.
+
+  if (Object.keys(update).length === 0) {
+    res.json(UpdateUserResponse.parse(target));
+    return;
+  }
+  const [user] = await db.update(usersTable).set(update).where(eq(usersTable.id, target.id)).returning();
   res.json(UpdateUserResponse.parse(user));
 });
 
 router.delete("/users/:id", async (req, res): Promise<void> => {
+  const requester = await requireUser(req, res);
+  if (!requester) return;
+  if (!requester.companyId || requester.role !== "manager") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const params = DeleteUserParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [user] = await db.delete(usersTable).where(eq(usersTable.id, params.data.id)).returning();
-  if (!user) {
+  if (params.data.id === requester.id) {
+    res.status(400).json({ error: "Cannot delete yourself" });
+    return;
+  }
+  const target = await loadSameTenantUser(params.data.id, requester.companyId);
+  if (!target) {
     res.status(404).json({ error: "User not found" });
     return;
   }
+  await db.delete(usersTable).where(eq(usersTable.id, target.id));
   res.sendStatus(204);
 });
 

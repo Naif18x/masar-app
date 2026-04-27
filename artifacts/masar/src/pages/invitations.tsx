@@ -46,8 +46,20 @@ export function Invitations() {
   const [sendLoading, setSendLoading] = useState(false);
   const [sendError, setSendError] = useState("");
   const [sendSuccess, setSendSuccess] = useState("");
+  const [activeCompanyName, setActiveCompanyName] = useState<string>("");
 
   const isOwner = user?.companyId !== null && user?.companyId !== undefined;
+
+  useEffect(() => {
+    if (!user?.companyId) { setActiveCompanyName(""); return; }
+    apiFetch("/api/companies")
+      .then((cs) => {
+        const list = cs as Array<{ id: number; name: string }>;
+        const match = list.find(c => c.id === user.companyId);
+        setActiveCompanyName(match?.name ?? "");
+      })
+      .catch(() => setActiveCompanyName(""));
+  }, [user?.companyId]);
 
   const fetchIncoming = useCallback(async () => {
     setLoadingIncoming(true);
@@ -203,7 +215,18 @@ export function Invitations() {
               <Send className="h-5 w-5 text-muted-foreground" />
               <CardTitle className="text-lg">{t("invitations.send_title")}</CardTitle>
             </div>
-            <CardDescription>{t("invitations.send_desc")}</CardDescription>
+            <CardDescription>
+              {t("invitations.send_desc")}
+              {activeCompanyName && (
+                <span className="block mt-1.5 text-xs">
+                  <Badge variant="outline" className="gap-1 font-normal">
+                    <Building2 className="h-3 w-3" />
+                    {t("invitations.inviting_to")}{" "}
+                    <span className="font-semibold text-foreground">{activeCompanyName}</span>
+                  </Badge>
+                </span>
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSendInvite} className="flex gap-3">
