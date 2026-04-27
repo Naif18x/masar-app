@@ -186,11 +186,13 @@ invitationsRouter.patch("/:id/accept", async (req: Request, res: Response) => {
       .set({ status: "accepted" })
       .where(eq(invitationsTable.id, inv[0].id));
 
-    // Clear customRoleId on company change so a stale role from a previous
-    // company cannot grant permissions in the newly joined company.
+    // Joining another company always demotes the user to "member" — only the
+    // user who created a company (its owner) is its leader/manager. Also clear
+    // customRoleId so a stale role from a previous company cannot grant
+    // permissions in the newly joined company.
     await db
       .update(usersTable)
-      .set({ companyId: inv[0].companyId, customRoleId: null })
+      .set({ companyId: inv[0].companyId, customRoleId: null, role: "member" })
       .where(eq(usersTable.id, userId));
 
     res.json({ ok: true });
