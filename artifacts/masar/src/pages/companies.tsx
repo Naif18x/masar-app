@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 import {
   Building2, Plus, Users, Loader2, Trash2,
-  UserPlus, Crown, Eye, UserCircle, MapPin
+  UserPlus, Crown, Eye, UserCircle, MapPin, AlertTriangle
 } from "lucide-react";
 
 interface CompanyMember {
@@ -154,6 +156,7 @@ function CompanyCard({
 export function Companies() {
   const { user, refreshUser } = useAuth();
   const { t } = useLanguage();
+  const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
@@ -214,13 +217,26 @@ export function Companies() {
     } finally { setCreateLoading(false); }
   };
 
-  const handleDelete = async (companyId: number) => {
-    if (!confirm(t("companies.delete_confirm"))) return;
+  const [confirmDeleteCompany, setConfirmDeleteCompany] = useState<Company | null>(null);
+
+  const handleDelete = (companyId: number) => {
+    const co = companies.find(c => c.id === companyId);
+    if (co) setConfirmDeleteCompany(co);
+  };
+
+  const performDelete = async () => {
+    if (!confirmDeleteCompany) return;
+    const companyId = confirmDeleteCompany.id;
     setDeleteLoading(companyId);
     try {
       await apiFetch(`/api/companies/${companyId}`, { method: "DELETE" });
+      toast({ title: t("companies.delete_success") });
+      setConfirmDeleteCompany(null);
       await fetchCompanies();
-    } catch { }
+      await refreshUser();
+    } catch (err: any) {
+      toast({ title: err?.message || t("companies.delete_error"), variant: "destructive" });
+    }
     finally { setDeleteLoading(null); }
   };
 
@@ -337,6 +353,40 @@ export function Companies() {
           )}
         </div>
       )}
+
+      <AlertDialog open={!!confirmDeleteCompany} onOpenChange={(o) => { if (!o) setConfirmDeleteCompany(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              {t("companies.delete_confirm_title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <span className="block">
+                {t("companies.delete_confirm_desc").replace("{name}", confirmDeleteCompany?.name ?? "")}
+              </span>
+              {confirmDeleteCompany && confirmDeleteCompany.members.length > 0 && (
+                <span className="block font-medium text-destructive">
+                  {t("companies.delete_kick_warning").replace("{count}", String(confirmDeleteCompany.members.length))}
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteLoading !== null}>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteLoading !== null}
+              onClick={(e) => { e.preventDefault(); performDelete(); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete-company"
+            >
+              {deleteLoading !== null
+                ? <Loader2 className="h-4 w-4 animate-spin" />
+                : t("companies.delete_confirm_button")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

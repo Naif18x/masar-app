@@ -73,6 +73,9 @@ companiesRouter.post("/", async (req: Request, res: Response) => {
 });
 
 // DELETE /api/companies/:id — delete owned company
+// Delete a company. Only the owner may delete. All members are kicked first
+// (their companyId / customRoleId / teamId are cleared) so they aren't left
+// pointing at a stale company. Their accounts are preserved.
 companiesRouter.delete("/:id", async (req: Request, res: Response) => {
   const userId = requireAuth(req, res);
   if (!userId) return;
@@ -83,6 +86,12 @@ companiesRouter.delete("/:id", async (req: Request, res: Response) => {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
+    // Kick all members (including the owner) from this company before deleting,
+    // so no stale customRole / team / companyId remains after the FK cascade.
+    await db
+      .update(usersTable)
+      .set({ companyId: null, customRoleId: null, teamId: null })
+      .where(eq(usersTable.companyId, id));
     await db.delete(companiesTable).where(eq(companiesTable.id, id));
     res.json({ ok: true });
   } catch (err) {
