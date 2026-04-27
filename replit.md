@@ -55,11 +55,12 @@ A full-stack Project and Team Management System with:
 - `roles` — Custom roles per company; `permissions` stored as comma-separated string
 - `teams` — Organizational teams
 - `projects` — Projects with status, priority, progress
-- `tasks` — Tasks assigned to users/projects
-- `notifications` — User notifications
+- `tasks` — Tasks assigned to users/projects; supports single-assignee (`assignee_id`), multi-assignee (via `task_assignees` join), or team (`team_id`)
+- `task_assignees` — Many-to-many join (task_id, user_id PK) for multi-assignee tasks
+- `notifications` — User notifications; includes `actor_user_id` (who triggered it) and `company_id` (scope)
 - `comments` — Task comments
 
-Note: `companies`, `invitations`, and `roles` tables were created via raw SQL (not drizzle push). The `custom_role_id` column on users was also added via raw SQL.
+Note: `companies`, `invitations`, `roles`, `task_assignees` tables and the columns `users.custom_role_id`, `tasks.team_id`, `notifications.actor_user_id`, `notifications.company_id` were applied via raw SQL on both the local DB and Supabase (drizzle-kit push prompts interactively and cannot be piped).
 
 ## Key Commands
 

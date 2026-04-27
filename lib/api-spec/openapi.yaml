@@ -777,6 +777,12 @@ components:
           type: ["integer", "null"]
         assigneeId:
           type: ["integer", "null"]
+        teamId:
+          type: ["integer", "null"]
+        assigneeIds:
+          type: array
+          items:
+            type: integer
         dueDate:
           type: ["string", "null"]
           format: date-time
@@ -811,6 +817,12 @@ components:
           type: ["integer", "null"]
         assigneeId:
           type: ["integer", "null"]
+        teamId:
+          type: ["integer", "null"]
+        assigneeIds:
+          type: array
+          items:
+            type: integer
         dueDate:
           type: ["string", "null"]
           format: date-time
@@ -886,6 +898,14 @@ components:
           type: integer
         userId:
           type: ["integer", "null"]
+        actorUserId:
+          type: ["integer", "null"]
+        actorName:
+          type: ["string", "null"]
+        companyId:
+          type: ["integer", "null"]
+        companyName:
+          type: ["string", "null"]
         title:
           type: string
         message:
@@ -910,6 +930,10 @@ components:
       type: object
       properties:
         userId:
+          type: ["integer", "null"]
+        actorUserId:
+          type: ["integer", "null"]
+        companyId:
           type: ["integer", "null"]
         title:
           type: string

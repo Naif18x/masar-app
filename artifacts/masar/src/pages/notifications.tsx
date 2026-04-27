@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, Building2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -80,8 +80,20 @@ export function Notifications() {
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${typeColors[notification.type]}`}>
                           {typeLabels[notification.type] ?? notification.type}
                         </span>
+                        {notification.companyName && (
+                          <Badge variant="outline" className="text-[10px] gap-1 font-normal">
+                            <Building2 className="h-2.5 w-2.5" />
+                            {notification.companyName}
+                          </Badge>
+                        )}
                       </div>
-                      <p className="text-sm text-muted-foreground">{notification.message}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {notification.actorName && (
+                          <span className="font-bold text-foreground">{notification.actorName}</span>
+                        )}
+                        {notification.actorName ? " — " : ""}
+                        {notification.message}
+                      </p>
                       <p className="text-xs text-muted-foreground mt-1">{format(new Date(notification.createdAt), "dd/MM/yyyy HH:mm")}</p>
                     </div>
                   </div>

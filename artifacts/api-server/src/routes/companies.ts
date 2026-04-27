@@ -45,7 +45,7 @@ companiesRouter.get("/", async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/companies — create a new company
+// POST /api/companies — create a new company (manager accounts only)
 companiesRouter.post("/", async (req: Request, res: Response) => {
   const userId = requireAuth(req, res);
   if (!userId) return;
@@ -55,8 +55,16 @@ companiesRouter.post("/", async (req: Request, res: Response) => {
     return;
   }
   try {
+    const [currentUser] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+    if (!currentUser) { res.status(401).json({ error: "Unauthorized" }); return; }
+    // Only accounts that registered as a manager can create new companies.
+    // Member-type accounts (those who signed up to join an existing company) cannot.
+    if (currentUser.role !== "manager") {
+      res.status(403).json({ error: "Only manager accounts can create companies" });
+      return;
+    }
     const [company] = await db.insert(companiesTable).values({ name: name.trim(), ownerId: userId }).returning();
-    // Assign current user to this company
+    // Assign current user to this newly-created company
     await db.update(usersTable).set({ companyId: company.id }).where(eq(usersTable.id, userId));
     res.status(201).json(company);
   } catch (err) {

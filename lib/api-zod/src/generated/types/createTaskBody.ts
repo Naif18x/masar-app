@@ -19,5 +19,8 @@ export interface CreateTaskBody {
   /** @nullable */
   assigneeId?: number | null;
   /** @nullable */
+  teamId?: number | null;
+  assigneeIds?: number[];
+  /** @nullable */
   dueDate?: Date | null;
 }

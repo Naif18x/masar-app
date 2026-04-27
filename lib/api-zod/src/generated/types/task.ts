@@ -20,6 +20,9 @@ export interface Task {
   /** @nullable */
   assigneeId?: number | null;
   /** @nullable */
+  teamId?: number | null;
+  assigneeIds?: number[];
+  /** @nullable */
   dueDate?: Date | null;
   createdAt: Date;
   updatedAt: Date;

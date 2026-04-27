@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray } from "drizzle-orm";
-import { db, tasksTable, projectsTable } from "@workspace/db";
+import { eq, and, inArray, or } from "drizzle-orm";
+import { db, tasksTable, projectsTable, taskAssigneesTable, usersTable, teamsTable } from "@workspace/db";
 import { requireUser, requirePermission } from "../lib/scope";
 import {
   CreateTaskBody,
@@ -30,6 +30,40 @@ async function getCompanyProjectIds(companyId: number): Promise<number[]> {
   return rows.map(r => r.id);
 }
 
+// Hydrate tasks with assigneeIds (from join table). Always returns the list with that field.
+async function hydrateTasks<T extends { id: number }>(rows: T[]): Promise<Array<T & { assigneeIds: number[] }>> {
+  if (rows.length === 0) return [];
+  const ids = rows.map(r => r.id);
+  const links = await db.select().from(taskAssigneesTable).where(inArray(taskAssigneesTable.taskId, ids));
+  const byTask = new Map<number, number[]>();
+  for (const l of links) {
+    const arr = byTask.get(l.taskId) ?? [];
+    arr.push(l.userId);
+    byTask.set(l.taskId, arr);
+  }
+  return rows.map(r => ({ ...r, assigneeIds: byTask.get(r.id) ?? [] }));
+}
+
+async function hydrateTask<T extends { id: number }>(row: T): Promise<T & { assigneeIds: number[] }> {
+  const [hydrated] = await hydrateTasks([row]);
+  return hydrated;
+}
+
+// Verify a team belongs to the user's company.
+async function teamBelongsToCompany(teamId: number, companyId: number): Promise<boolean> {
+  const [team] = await db.select().from(teamsTable).where(eq(teamsTable.id, teamId));
+  return !!team && team.companyId === companyId;
+}
+
+// Filter assigneeIds[] down to users that belong to the requester's company.
+async function filterCompanyUsers(userIds: number[], companyId: number): Promise<number[]> {
+  if (userIds.length === 0) return [];
+  const rows = await db.select({ id: usersTable.id })
+    .from(usersTable)
+    .where(and(inArray(usersTable.id, userIds), eq(usersTable.companyId, companyId)));
+  return rows.map(r => r.id);
+}
+
 router.get("/tasks", async (req, res): Promise<void> => {
   const user = await requireUser(req, res);
   if (!user) return;
@@ -47,7 +81,17 @@ router.get("/tasks", async (req, res): Promise<void> => {
   }
 
   const conditions = [inArray(tasksTable.projectId, companyProjectIds)];
-  if (assigneeId) conditions.push(eq(tasksTable.assigneeId, parseInt(assigneeId as string, 10)));
+  if (assigneeId) {
+    const aid = parseInt(assigneeId as string, 10);
+    // Match either the primary assignee OR any of the multi-assignees.
+    const linkedTaskIds = (await db.select({ taskId: taskAssigneesTable.taskId })
+      .from(taskAssigneesTable).where(eq(taskAssigneesTable.userId, aid))).map(r => r.taskId);
+    if (linkedTaskIds.length > 0) {
+      conditions.push(or(eq(tasksTable.assigneeId, aid), inArray(tasksTable.id, linkedTaskIds))!);
+    } else {
+      conditions.push(eq(tasksTable.assigneeId, aid));
+    }
+  }
   if (projectId) {
     const pid = parseInt(projectId as string, 10);
     if (!companyProjectIds.includes(pid)) {
@@ -59,7 +103,8 @@ router.get("/tasks", async (req, res): Promise<void> => {
   if (reviewQueue === "true") conditions.push(eq(tasksTable.status, "completed"));
 
   const tasks = await db.select().from(tasksTable).where(and(...conditions)).orderBy(tasksTable.createdAt);
-  res.json(ListTasksResponse.parse(tasks));
+  const hydrated = await hydrateTasks(tasks);
+  res.json(ListTasksResponse.parse(hydrated));
 });
 
 router.post("/tasks", async (req, res): Promise<void> => {
@@ -85,17 +130,44 @@ router.post("/tasks", async (req, res): Promise<void> => {
     res.status(403).json({ error: "Project does not belong to your company" });
     return;
   }
-  const [task] = await db.insert(tasksTable).values(parsed.data).returning();
+  // Validate teamId belongs to same company if provided.
+  if (parsed.data.teamId != null) {
+    const ok = await teamBelongsToCompany(parsed.data.teamId, user.companyId);
+    if (!ok) {
+      res.status(403).json({ error: "Team does not belong to your company" });
+      return;
+    }
+  }
+  // Validate single assigneeId belongs to same company if provided.
+  if (parsed.data.assigneeId != null) {
+    const allowed = await filterCompanyUsers([parsed.data.assigneeId], user.companyId);
+    if (allowed.length === 0) {
+      res.status(403).json({ error: "Assignee does not belong to your company" });
+      return;
+    }
+  }
+
+  const { assigneeIds, ...taskFields } = parsed.data as typeof parsed.data & { assigneeIds?: number[] };
+  const [task] = await db.insert(tasksTable).values(taskFields).returning();
+
+  // Persist multi-assignees (filtered to same-company members).
+  if (Array.isArray(assigneeIds) && assigneeIds.length > 0) {
+    const allowed = await filterCompanyUsers(assigneeIds, user.companyId);
+    if (allowed.length > 0) {
+      await db.insert(taskAssigneesTable).values(allowed.map(uid => ({ taskId: task.id, userId: uid })));
+    }
+  }
+
   if (task.projectId) {
     await recalcProjectProgress(task.projectId);
   }
-  res.status(201).json(GetTaskResponse.parse(task));
+  const hydrated = await hydrateTask(task);
+  res.status(201).json(GetTaskResponse.parse(hydrated));
 });
 
 async function ensureTaskInCompany(taskId: number, companyId: number) {
   const [task] = await db.select().from(tasksTable).where(eq(tasksTable.id, taskId));
   if (!task) return null;
-  // A task without a project cannot be tenant-attributed; deny by default.
   if (!task.projectId) return null;
   const [proj] = await db.select().from(projectsTable).where(eq(projectsTable.id, task.projectId));
   if (!proj || proj.companyId !== companyId) return null;
@@ -115,7 +187,8 @@ router.get("/tasks/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Task not found" });
     return;
   }
-  res.json(GetTaskResponse.parse(task));
+  const hydrated = await hydrateTask(task);
+  res.json(GetTaskResponse.parse(hydrated));
 });
 
 router.patch("/tasks/:id", async (req, res): Promise<void> => {
@@ -132,7 +205,7 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
     return;
   }
   const existing = user.companyId ? await ensureTaskInCompany(params.data.id, user.companyId) : null;
-  if (!existing) {
+  if (!existing || !user.companyId) {
     res.status(404).json({ error: "Task not found" });
     return;
   }
@@ -151,9 +224,32 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
       }
     }
   }
-  const [task] = await db.update(tasksTable).set(parsed.data).where(eq(tasksTable.id, params.data.id)).returning();
+  // Validate teamId if changing.
+  if ("teamId" in parsed.data && parsed.data.teamId != null) {
+    const ok = await teamBelongsToCompany(parsed.data.teamId, user.companyId);
+    if (!ok) {
+      res.status(403).json({ error: "Team does not belong to your company" });
+      return;
+    }
+  }
+
+  const { assigneeIds, ...taskFields } = parsed.data as typeof parsed.data & { assigneeIds?: number[] };
+  const [task] = await db.update(tasksTable).set(taskFields).where(eq(tasksTable.id, params.data.id)).returning();
+
+  // If assigneeIds was explicitly provided, replace the set.
+  if (Array.isArray(assigneeIds)) {
+    await db.delete(taskAssigneesTable).where(eq(taskAssigneesTable.taskId, task.id));
+    if (assigneeIds.length > 0) {
+      const allowed = await filterCompanyUsers(assigneeIds, user.companyId);
+      if (allowed.length > 0) {
+        await db.insert(taskAssigneesTable).values(allowed.map(uid => ({ taskId: task.id, userId: uid })));
+      }
+    }
+  }
+
   if (task.projectId) await recalcProjectProgress(task.projectId);
-  res.json(UpdateTaskResponse.parse(task));
+  const hydrated = await hydrateTask(task);
+  res.json(UpdateTaskResponse.parse(hydrated));
 });
 
 router.delete("/tasks/:id", async (req, res): Promise<void> => {
@@ -179,7 +275,6 @@ router.delete("/tasks/:id", async (req, res): Promise<void> => {
 router.post("/tasks/:id/review", async (req, res): Promise<void> => {
   const user = await requireUser(req, res);
   if (!user) return;
-  // Reviewing tasks is a manager-only action.
   if (user.role !== "manager") {
     res.status(403).json({ error: "Forbidden" });
     return;
@@ -204,7 +299,8 @@ router.post("/tasks/:id/review", async (req, res): Promise<void> => {
     .set({ reviewStatus: parsed.data.reviewStatus })
     .where(eq(tasksTable.id, params.data.id))
     .returning();
-  res.json(GetTaskResponse.parse(task));
+  const hydrated = await hydrateTask(task);
+  res.json(GetTaskResponse.parse(hydrated));
 });
 
 export default router;

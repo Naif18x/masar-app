@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useLocation } from "wouter";
 import { useAuth, apiFetch } from "@/contexts/auth-context";
 import { useLanguage } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ function useStatusLabel(t: (k: string) => string) {
 export function Invitations() {
   const { user, refreshUser } = useAuth();
   const { t } = useLanguage();
+  const [location] = useLocation();
   const getStatusLabel = useStatusLabel(t);
   const [incoming, setIncoming] = useState<IncomingInvite[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingInvite[]>([]);
@@ -46,20 +48,37 @@ export function Invitations() {
   const [sendLoading, setSendLoading] = useState(false);
   const [sendError, setSendError] = useState("");
   const [sendSuccess, setSendSuccess] = useState("");
-  const [activeCompanyName, setActiveCompanyName] = useState<string>("");
+  const [companyMap, setCompanyMap] = useState<Record<number, string>>({});
 
   const isOwner = user?.companyId !== null && user?.companyId !== undefined;
 
+  // Read ?companyId from URL — used to indicate which company we're inviting to.
+  const preselectedCompanyId = useMemo(() => {
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const params = new URLSearchParams(search);
+    const raw = params.get("companyId");
+    const n = raw ? parseInt(raw, 10) : NaN;
+    return Number.isFinite(n) ? n : null;
+  }, [location]);
+
   useEffect(() => {
-    if (!user?.companyId) { setActiveCompanyName(""); return; }
+    if (!user?.companyId && preselectedCompanyId == null) { setCompanyMap({}); return; }
     apiFetch("/api/companies")
       .then((cs) => {
         const list = cs as Array<{ id: number; name: string }>;
-        const match = list.find(c => c.id === user.companyId);
-        setActiveCompanyName(match?.name ?? "");
+        const map: Record<number, string> = {};
+        for (const c of list) map[c.id] = c.name;
+        setCompanyMap(map);
       })
-      .catch(() => setActiveCompanyName(""));
-  }, [user?.companyId]);
+      .catch(() => setCompanyMap({}));
+  }, [user?.companyId, preselectedCompanyId]);
+
+  // The company we are currently sending invites for.
+  // Server uses the user's active companyId, so if a different one is requested
+  // via the query param we surface a hint to switch first.
+  const targetCompanyId = preselectedCompanyId ?? user?.companyId ?? null;
+  const targetCompanyName = targetCompanyId != null ? companyMap[targetCompanyId] ?? "" : "";
+  const needsSwitchActive = preselectedCompanyId != null && user?.companyId !== preselectedCompanyId;
 
   const fetchIncoming = useCallback(async () => {
     setLoadingIncoming(true);
@@ -209,7 +228,7 @@ export function Invitations() {
 
       {/* Send invitation — only for company owners */}
       {isOwner && (
-        <Card>
+        <Card data-testid="card-send-invite">
           <CardHeader>
             <div className="flex items-center gap-2">
               <Send className="h-5 w-5 text-muted-foreground" />
@@ -217,13 +236,18 @@ export function Invitations() {
             </div>
             <CardDescription>
               {t("invitations.send_desc")}
-              {activeCompanyName && (
+              {targetCompanyName && (
                 <span className="block mt-1.5 text-xs">
                   <Badge variant="outline" className="gap-1 font-normal">
                     <Building2 className="h-3 w-3" />
                     {t("invitations.inviting_to")}{" "}
-                    <span className="font-semibold text-foreground">{activeCompanyName}</span>
+                    <span className="font-semibold text-foreground">{targetCompanyName}</span>
                   </Badge>
+                </span>
+              )}
+              {needsSwitchActive && (
+                <span className="block mt-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2">
+                  {t("invitations.switch_active_hint")}
                 </span>
               )}
             </CardDescription>
@@ -236,8 +260,9 @@ export function Invitations() {
                 onChange={(e) => setInviteInput(e.target.value)}
                 dir="ltr"
                 className="flex-1 text-left"
+                data-testid="input-invite-target"
               />
-              <Button type="submit" disabled={sendLoading || !inviteInput.trim()}>
+              <Button type="submit" disabled={sendLoading || !inviteInput.trim()} data-testid="button-send-invite">
                 {sendLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-4 w-4 me-2" />{t("common.send")}</>}
               </Button>
             </form>

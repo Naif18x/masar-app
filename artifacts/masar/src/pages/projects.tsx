@@ -18,6 +18,7 @@ import { Plus, FolderKanban, Trash2, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
+import { useAuth } from "@/contexts/auth-context";
 
 const statusColors: Record<string, string> = {
   active: "bg-green-100 text-green-800",
@@ -45,6 +46,8 @@ type CreateProjectForm = z.infer<typeof createProjectSchema>;
 
 export function Projects() {
   const { t } = useLanguage();
+  const { hasPermission } = useAuth();
+  const canCreateProjects = hasPermission("create_projects");
   const [open, setOpen] = useState(false);
   const { data: projects, isLoading } = useListProjects();
   const createProject = useCreateProject();
@@ -103,10 +106,12 @@ export function Projects() {
           <h1 className="text-3xl font-bold text-foreground tracking-tight">{t("projects.title")}</h1>
           <p className="text-muted-foreground mt-1">{t("projects.subtitle")}</p>
         </div>
-        <Button onClick={() => setOpen(true)} data-testid="button-create-project">
-          <Plus className="h-4 w-4 me-2" />
-          {t("projects.new")}
-        </Button>
+        {canCreateProjects && (
+          <Button onClick={() => setOpen(true)} data-testid="button-create-project">
+            <Plus className="h-4 w-4 me-2" />
+            {t("projects.new")}
+          </Button>
+        )}
       </div>
 
       {isLoading ? (

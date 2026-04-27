@@ -11,6 +11,14 @@ export interface Notification {
   id: number;
   /** @nullable */
   userId?: number | null;
+  /** @nullable */
+  actorUserId?: number | null;
+  /** @nullable */
+  actorName?: string | null;
+  /** @nullable */
+  companyId?: number | null;
+  /** @nullable */
+  companyName?: string | null;
   title: string;
   message: string;
   type: NotificationType;

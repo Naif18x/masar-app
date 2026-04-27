@@ -24,7 +24,6 @@ export const ListUsersResponseItem = zod.object({
   email: zod.string(),
   role: zod.enum(["manager", "member"]),
   teamId: zod.number().nullish(),
-  customRoleId: zod.number().nullish(),
   avatarUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -55,7 +54,6 @@ export const GetUserResponse = zod.object({
   email: zod.string(),
   role: zod.enum(["manager", "member"]),
   teamId: zod.number().nullish(),
-  customRoleId: zod.number().nullish(),
   avatarUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -206,9 +204,9 @@ export const ListProjectTasksResponseItem = zod.object({
   priority: zod.enum(["low", "medium", "high", "critical"]),
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
+  teamId: zod.number().nullish(),
+  assigneeIds: zod.array(zod.number()).optional(),
   dueDate: zod.coerce.date().nullish(),
-  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
-  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -225,9 +223,9 @@ export const ListTasksResponseItem = zod.object({
   priority: zod.enum(["low", "medium", "high", "critical"]),
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
+  teamId: zod.number().nullish(),
+  assigneeIds: zod.array(zod.number()).optional(),
   dueDate: zod.coerce.date().nullish(),
-  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
-  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -243,8 +241,9 @@ export const CreateTaskBody = zod.object({
   priority: zod.enum(["low", "medium", "high", "critical"]),
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
+  teamId: zod.number().nullish(),
+  assigneeIds: zod.array(zod.number()).optional(),
   dueDate: zod.coerce.date().nullish(),
-  attachmentUrl: zod.string().nullish(),
 });
 
 /**
@@ -262,9 +261,9 @@ export const GetTaskResponse = zod.object({
   priority: zod.enum(["low", "medium", "high", "critical"]),
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
+  teamId: zod.number().nullish(),
+  assigneeIds: zod.array(zod.number()).optional(),
   dueDate: zod.coerce.date().nullish(),
-  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
-  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -284,8 +283,6 @@ export const UpdateTaskBody = zod.object({
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
   dueDate: zod.coerce.date().nullish(),
-  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
-  attachmentUrl: zod.string().nullish(),
 });
 
 export const UpdateTaskResponse = zod.object({
@@ -296,34 +293,11 @@ export const UpdateTaskResponse = zod.object({
   priority: zod.enum(["low", "medium", "high", "critical"]),
   projectId: zod.number().nullish(),
   assigneeId: zod.number().nullish(),
+  teamId: zod.number().nullish(),
+  assigneeIds: zod.array(zod.number()).optional(),
   dueDate: zod.coerce.date().nullish(),
-  reviewStatus: zod.enum(["pending", "approved", "rejected"]).nullish(),
-  attachmentUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
-});
-
-/**
- * @summary Review a task (approve/reject) — manager only
- */
-export const ReviewTaskParams = zod.object({
-  id: zod.coerce.number(),
-});
-
-export const ReviewTaskBody = zod.object({
-  reviewStatus: zod.enum(["approved", "rejected"]),
-});
-
-/**
- * @summary Member dashboard summary
- */
-export const GetMemberDashboardSummaryResponse = zod.object({
-  myTasks: zod.number(),
-  myCompleted: zod.number(),
-  myInProgress: zod.number(),
-  myOverdue: zod.number(),
-  completionRate: zod.number(),
-  pendingReview: zod.number(),
 });
 
 /**
@@ -401,6 +375,10 @@ export const DeleteTeamParams = zod.object({
 export const ListNotificationsResponseItem = zod.object({
   id: zod.number(),
   userId: zod.number().nullish(),
+  actorUserId: zod.number().nullish(),
+  actorName: zod.string().nullish(),
+  companyId: zod.number().nullish(),
+  companyName: zod.string().nullish(),
   title: zod.string(),
   message: zod.string(),
   type: zod.enum([
@@ -422,6 +400,8 @@ export const ListNotificationsResponse = zod.array(
  */
 export const CreateNotificationBody = zod.object({
   userId: zod.number().nullish(),
+  actorUserId: zod.number().nullish(),
+  companyId: zod.number().nullish(),
   title: zod.string(),
   message: zod.string(),
   type: zod.enum([
@@ -443,6 +423,10 @@ export const MarkNotificationReadParams = zod.object({
 export const MarkNotificationReadResponse = zod.object({
   id: zod.number(),
   userId: zod.number().nullish(),
+  actorUserId: zod.number().nullish(),
+  actorName: zod.string().nullish(),
+  companyId: zod.number().nullish(),
+  companyName: zod.string().nullish(),
   title: zod.string(),
   message: zod.string(),
   type: zod.enum([

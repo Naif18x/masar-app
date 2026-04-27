@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   useListTasks, useCreateTask, useDeleteTask, useUpdateTask,
-  useListUsers, useListProjects,
+  useListUsers, useListProjects, useListTeams,
   getListTasksQueryKey, getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import type { Task } from "@workspace/api-client-react";
@@ -47,8 +47,18 @@ const taskSchema = z.object({
   status: z.enum(["todo", "in_progress", "completed", "overdue"]),
   priority: z.enum(["low", "medium", "high", "critical"]),
   projectId: z.string().optional(),
+  assignmentMode: z.enum(["one", "multiple", "team"]).default("one"),
   assigneeId: z.string().optional(),
+  assigneeIds: z.array(z.string()).optional(),
+  teamId: z.string().optional(),
   attachmentUrl: z.string().optional(),
+}).superRefine((val, ctx) => {
+  if (val.assignmentMode === "multiple" && (!val.assigneeIds || val.assigneeIds.length === 0)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["assigneeIds"], message: "select_at_least_one" });
+  }
+  if (val.assignmentMode === "team" && !val.teamId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["teamId"], message: "select_team_required" });
+  }
 });
 type TaskForm = z.infer<typeof taskSchema>;
 
@@ -69,6 +79,7 @@ export function Tasks() {
   const { data: tasks, isLoading } = useListTasks();
   const { data: users } = useListUsers();
   const { data: projects } = useListProjects();
+  const { data: teams } = useListTeams();
   const createTask = useCreateTask();
   const deleteTask = useDeleteTask();
   const updateTask = useUpdateTask();
@@ -102,10 +113,27 @@ export function Tasks() {
 
   const form = useForm<TaskForm>({
     resolver: zodResolver(taskSchema),
-    defaultValues: { title: "", description: "", status: "todo", priority: "medium", attachmentUrl: "" },
+    defaultValues: { title: "", description: "", status: "todo", priority: "medium", attachmentUrl: "", assignmentMode: "one", assigneeIds: [] },
   });
+  const assignmentMode = form.watch("assignmentMode");
 
   const onSubmit = (values: TaskForm) => {
+    // Build assignment payload based on selected mode.
+    // - "one":      assigneeId only
+    // - "multiple": assigneeIds[] (and primary assigneeId = first picked, for backward compat)
+    // - "team":     teamId; assigneeId/assigneeIds left empty
+    let assigneeId: number | null = null;
+    let assigneeIds: number[] | undefined = undefined;
+    let teamId: number | null = null;
+    if (values.assignmentMode === "one") {
+      assigneeId = values.assigneeId ? parseInt(values.assigneeId, 10) : null;
+    } else if (values.assignmentMode === "multiple") {
+      assigneeIds = (values.assigneeIds ?? []).map(s => parseInt(s, 10)).filter(n => Number.isFinite(n));
+      assigneeId = assigneeIds[0] ?? null;
+    } else if (values.assignmentMode === "team") {
+      teamId = values.teamId ? parseInt(values.teamId, 10) : null;
+    }
+
     createTask.mutate(
       {
         data: {
@@ -114,7 +142,9 @@ export function Tasks() {
           status: values.status,
           priority: values.priority,
           projectId: values.projectId ? parseInt(values.projectId, 10) : null,
-          assigneeId: values.assigneeId ? parseInt(values.assigneeId, 10) : null,
+          assigneeId,
+          assigneeIds,
+          teamId,
           attachmentUrl: values.attachmentUrl || null,
         }
       },
@@ -427,19 +457,42 @@ export function Tasks() {
                   </FormItem>
                 )} />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={form.control} name="projectId" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("tasks.project_label")}</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder={t("tasks.select_project")} /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        {projects?.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="projectId" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("tasks.project_label")}</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl><SelectTrigger><SelectValue placeholder={t("tasks.select_project")} /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      {projects?.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              {/* Assignment mode: one / multiple / team */}
+              <FormField control={form.control} name="assignmentMode" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t("tasks.assign_mode_label")}</FormLabel>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["one", "multiple", "team"] as const).map(m => (
+                      <Button
+                        key={m}
+                        type="button"
+                        variant={field.value === m ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => field.onChange(m)}
+                        data-testid={`assign-mode-${m}`}
+                      >
+                        {t(`tasks.assign_mode_${m}`)}
+                      </Button>
+                    ))}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              {assignmentMode === "one" && (
                 <FormField control={form.control} name="assigneeId" render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t("tasks.assignee_label")}</FormLabel>
@@ -452,7 +505,62 @@ export function Tasks() {
                     <FormMessage />
                   </FormItem>
                 )} />
-              </div>
+              )}
+
+              {assignmentMode === "multiple" && (
+                <FormField control={form.control} name="assigneeIds" render={({ field }) => {
+                  const selected = new Set<string>(field.value ?? []);
+                  const toggle = (id: string) => {
+                    const next = new Set(selected);
+                    if (next.has(id)) next.delete(id); else next.add(id);
+                    field.onChange(Array.from(next));
+                  };
+                  return (
+                    <FormItem>
+                      <FormLabel>{t("tasks.assignees_label")}</FormLabel>
+                      <div className="border rounded-md p-2 max-h-48 overflow-y-auto space-y-1" data-testid="assignees-list">
+                        {users && users.length > 0 ? users.map(u => {
+                          const id = String(u.id);
+                          const checked = selected.has(id);
+                          return (
+                            <label
+                              key={u.id}
+                              className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer hover:bg-muted/50 ${checked ? "bg-primary/10" : ""}`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggle(id)}
+                                data-testid={`assignee-checkbox-${u.id}`}
+                              />
+                              <span className="text-sm">{u.name}</span>
+                            </label>
+                          );
+                        }) : (
+                          <p className="text-xs text-muted-foreground p-2">{t("tasks.no_members")}</p>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">{selected.size} {t("tasks.selected")}</p>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }} />
+              )}
+
+              {assignmentMode === "team" && (
+                <FormField control={form.control} name="teamId" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("tasks.team_label")}</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl><SelectTrigger><SelectValue placeholder={t("tasks.select_team")} /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        {teams?.map(team => <SelectItem key={team.id} value={String(team.id)}>{team.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
               <FormField control={form.control} name="attachmentUrl" render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t("tasks.attachment_label")}</FormLabel>

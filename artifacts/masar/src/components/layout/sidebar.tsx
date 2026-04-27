@@ -46,17 +46,27 @@ export function Sidebar() {
 
   const isManager = user?.role === "manager";
 
-  const navItems = [
-    { href: "/", label: t("nav.dashboard"), icon: LayoutDashboard },
-    { href: "/companies", label: t("nav.companies"), icon: Building2 },
-    { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
-    { href: "/tasks", label: t("nav.tasks"), icon: CheckSquare },
-    { href: "/teams", label: t("nav.teams"), icon: Users },
-    ...(isManager ? [{ href: "/review-queue", label: t("nav.review_queue"), icon: ClipboardCheck }] : []),
-    { href: "/users", label: t("nav.users"), icon: UserCircle },
-    { href: "/notifications", label: t("nav.notifications"), icon: Bell, badge: unreadCount },
-    { href: "/invitations", label: t("nav.invitations"), icon: Mail, badge: pendingInvites },
-  ];
+  type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; badge?: number };
+  // Grouped sections — rendered with thin dividers between them.
+  const navGroups: NavItem[][] = [
+    [{ href: "/", label: t("nav.dashboard"), icon: LayoutDashboard }],
+    [
+      { href: "/companies", label: t("nav.companies"), icon: Building2 },
+      { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
+    ],
+    [
+      { href: "/tasks", label: t("nav.tasks"), icon: CheckSquare },
+      { href: "/teams", label: t("nav.teams"), icon: Users },
+    ],
+    [
+      ...(isManager ? [{ href: "/review-queue", label: t("nav.review_queue"), icon: ClipboardCheck }] : []),
+      { href: "/notifications", label: t("nav.notifications"), icon: Bell, badge: unreadCount },
+    ],
+    [
+      { href: "/users", label: t("nav.users"), icon: UserCircle },
+      { href: "/invitations", label: t("nav.invitations"), icon: Mail, badge: pendingInvites },
+    ],
+  ].filter(g => g.length > 0);
 
   const avatarUrl = user?.avatarUrl ?? null;
 
@@ -109,36 +119,45 @@ export function Sidebar() {
           </div>
         )}
 
-        <nav className="space-y-1">
-          {navItems.map((item) => {
-            const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
-            return (
-              <Link key={item.href} href={item.href}>
-                <div
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors group relative",
-                    isActive 
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium shadow-sm" 
-                      : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                    collapsed && "justify-center px-0"
-                  )}
-                >
-                  <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground")} />
-                  {!collapsed && (
-                    <span className="flex-1 text-sm">{item.label}</span>
-                  )}
-                  {!collapsed && item.badge != null && item.badge > 0 && (
-                    <span className="bg-destructive text-destructive-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
-                      {item.badge}
-                    </span>
-                  )}
-                  {collapsed && item.badge != null && item.badge > 0 && (
-                    <span className="absolute top-1 end-1 w-2 h-2 rounded-full bg-destructive" />
-                  )}
-                </div>
-              </Link>
-            );
-          })}
+        <nav>
+          {navGroups.map((group, gi) => (
+            <div key={gi}>
+              {gi > 0 && (
+                <div className="my-2 border-t border-sidebar-border/60" />
+              )}
+              <div className="space-y-1">
+                {group.map((item) => {
+                  const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
+                  return (
+                    <Link key={item.href} href={item.href}>
+                      <div
+                        className={cn(
+                          "flex items-center gap-3 px-3 py-2 rounded-md cursor-pointer transition-colors group relative",
+                          isActive
+                            ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium shadow-sm"
+                            : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                          collapsed && "justify-center px-0"
+                        )}
+                      >
+                        <item.icon className={cn("h-5 w-5 flex-shrink-0", isActive ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground")} />
+                        {!collapsed && (
+                          <span className="flex-1 text-sm">{item.label}</span>
+                        )}
+                        {!collapsed && item.badge != null && item.badge > 0 && (
+                          <span className="bg-destructive text-destructive-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            {item.badge}
+                          </span>
+                        )}
+                        {collapsed && item.badge != null && item.badge > 0 && (
+                          <span className="absolute top-1 end-1 w-2 h-2 rounded-full bg-destructive" />
+                        )}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
       </div>
 

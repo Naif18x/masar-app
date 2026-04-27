@@ -10,6 +10,10 @@ import type { CreateNotificationBodyType } from "./createNotificationBodyType";
 export interface CreateNotificationBody {
   /** @nullable */
   userId?: number | null;
+  /** @nullable */
+  actorUserId?: number | null;
+  /** @nullable */
+  companyId?: number | null;
   title: string;
   message: string;
   type: CreateNotificationBodyType;

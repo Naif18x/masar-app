@@ -212,6 +212,9 @@ export interface Task {
   /** @nullable */
   assigneeId?: number | null;
   /** @nullable */
+  teamId?: number | null;
+  assigneeIds?: number[];
+  /** @nullable */
   dueDate?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -247,6 +250,9 @@ export interface CreateTaskBody {
   projectId?: number | null;
   /** @nullable */
   assigneeId?: number | null;
+  /** @nullable */
+  teamId?: number | null;
+  assigneeIds?: number[];
   /** @nullable */
   dueDate?: string | null;
 }
@@ -321,6 +327,14 @@ export interface Notification {
   id: number;
   /** @nullable */
   userId?: number | null;
+  /** @nullable */
+  actorUserId?: number | null;
+  /** @nullable */
+  actorName?: string | null;
+  /** @nullable */
+  companyId?: number | null;
+  /** @nullable */
+  companyName?: string | null;
   title: string;
   message: string;
   type: NotificationType;
@@ -342,6 +356,10 @@ export const CreateNotificationBodyType = {
 export interface CreateNotificationBody {
   /** @nullable */
   userId?: number | null;
+  /** @nullable */
+  actorUserId?: number | null;
+  /** @nullable */
+  companyId?: number | null;
   title: string;
   message: string;
   type: CreateNotificationBodyType;
