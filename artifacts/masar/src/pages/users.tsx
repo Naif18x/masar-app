@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -119,12 +120,19 @@ export function Users() {
     );
   };
 
-  const handleDeleteUser = (id: number) => {
-    if (!canManageUsers) return;
-    deleteUser.mutate({ id }, {
+  const [confirmKickUser, setConfirmKickUser] = useState<{ id: number; name: string } | null>(null);
+
+  const handleConfirmKick = () => {
+    if (!confirmKickUser || !canManageUsers) return;
+    deleteUser.mutate({ id: confirmKickUser.id }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
-        toast({ title: t("users.delete_success") });
+        toast({ title: t("users.kick_success") });
+        setConfirmKickUser(null);
+      },
+      onError: (err: any) => {
+        toast({ title: err?.message || t("users.kick_error"), variant: "destructive" });
+        setConfirmKickUser(null);
       },
     });
   };
@@ -284,7 +292,13 @@ export function Users() {
                           </Button>
                         )}
                         {canManageUsers && user.id !== currentUser?.id && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeleteUser(user.id)} data-testid={`button-delete-user-${user.id}`}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive"
+                            onClick={() => setConfirmKickUser({ id: user.id, name: user.name })}
+                            data-testid={`button-delete-user-${user.id}`}
+                          >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         )}
@@ -491,6 +505,28 @@ export function Users() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!confirmKickUser} onOpenChange={(o) => { if (!o) setConfirmKickUser(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("users.kick_confirm_title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("users.kick_confirm_desc").replace("{name}", confirmKickUser?.name ?? "")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteUser.isPending}>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteUser.isPending}
+              onClick={(e) => { e.preventDefault(); handleConfirmKick(); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-kick-user"
+            >
+              {deleteUser.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("users.kick_confirm_button")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

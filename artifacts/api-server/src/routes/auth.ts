@@ -261,6 +261,56 @@ authRouter.patch("/password", async (req: Request, res: Response) => {
   }
 });
 
+// Permanently delete the currently logged-in user's account. Requires the
+// user's password as confirmation. If the user owns any company, the request
+// is rejected — they must transfer ownership (or have the company removed)
+// first so other members are not orphaned.
+authRouter.delete("/account", async (req: Request, res: Response) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+  const { password } = req.body as { password?: string };
+  if (!password) {
+    res.status(400).json({ error: "كلمة المرور مطلوبة لتأكيد الحذف" });
+    return;
+  }
+  try {
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, req.session.userId))
+      .limit(1);
+    if (!user || !user.passwordHash) {
+      res.status(404).json({ error: "المستخدم غير موجود" });
+      return;
+    }
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
+      res.status(401).json({ error: "كلمة المرور غير صحيحة" });
+      return;
+    }
+    const ownedCompanies = await db
+      .select()
+      .from(companiesTable)
+      .where(eq(companiesTable.ownerId, user.id));
+    if (ownedCompanies.length > 0) {
+      res.status(400).json({
+        error:
+          "لا يمكن حذف الحساب وأنت تملك شركة. الرجاء نقل ملكية الشركة أو حذفها أولاً.",
+      });
+      return;
+    }
+    await db.delete(usersTable).where(eq(usersTable.id, user.id));
+    req.session.destroy(() => {
+      res.clearCookie("connect.sid");
+      res.json({ ok: true });
+    });
+  } catch (err) {
+    res.status(500).json({ error: "خطأ في الخادم" });
+  }
+});
+
 authRouter.patch("/active-company", async (req: Request, res: Response) => {
   if (!req.session.userId) {
     res.status(401).json({ error: "غير مسجل الدخول" });

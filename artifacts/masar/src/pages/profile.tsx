@@ -6,7 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Camera, User, Mail, Lock, CheckCircle, AtSign, XCircle } from "lucide-react";
+import { Loader2, Camera, User, Mail, Lock, CheckCircle, AtSign, XCircle, AlertTriangle } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 function SuccessBanner({ message }: { message: string }) {
   return (
@@ -26,8 +29,37 @@ function ErrorBanner({ message }: { message: string }) {
 }
 
 export function Profile() {
-  const { user, updateProfile, updatePassword } = useAuth();
+  const { user, updateProfile, updatePassword, logout } = useAuth();
   const { t } = useLanguage();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const handleDeleteAccount = async () => {
+    if (!deletePassword) {
+      setDeleteError(t("profile.delete_password_required"));
+      return;
+    }
+    setDeleteLoading(true);
+    setDeleteError("");
+    try {
+      await apiFetch("/api/auth/account", {
+        method: "DELETE",
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      toast({ title: t("profile.delete_success") });
+      setDeleteOpen(false);
+      try { await logout(); } catch {}
+      setLocation("/login");
+    } catch (err: any) {
+      setDeleteError(err?.message || t("profile.delete_error"));
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState(user?.name ?? "");
@@ -344,6 +376,55 @@ export function Profile() {
               <dd className="font-mono text-xs text-muted-foreground">#{user?.id}</dd>
             </div>
           </dl>
+        </CardContent>
+      </Card>
+
+      {/* Danger Zone */}
+      <Card className="border-destructive/40">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-destructive" />
+            <CardTitle className="text-lg text-destructive">{t("profile.danger_zone")}</CardTitle>
+          </div>
+          <CardDescription>{t("profile.delete_desc")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AlertDialog open={deleteOpen} onOpenChange={(o) => { setDeleteOpen(o); if (!o) { setDeletePassword(""); setDeleteError(""); } }}>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" data-testid="button-delete-account">
+                {t("profile.delete_account")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("profile.delete_confirm_title")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("profile.delete_confirm_desc")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="space-y-2">
+                <Label htmlFor="deletePassword">{t("profile.current_password")}</Label>
+                <Input
+                  id="deletePassword"
+                  type="password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  dir="ltr"
+                  data-testid="input-delete-password"
+                />
+                {deleteError && <ErrorBanner message={deleteError} />}
+              </div>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={deleteLoading}>{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={deleteLoading}
+                  onClick={(e) => { e.preventDefault(); handleDeleteAccount(); }}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-delete-account"
+                >
+                  {deleteLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : t("profile.delete_account")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </CardContent>
       </Card>
     </div>
