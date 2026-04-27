@@ -14,7 +14,7 @@ const CLEAN_RE = /[^a-z0-9._-]/g;
 
 export function Register() {
   const { register } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [, navigate] = useLocation();
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
@@ -82,7 +82,7 @@ export function Register() {
             <LayoutDashboard className="h-7 w-7 text-white" />
           </div>
           <div className="text-center">
-            <h1 className="text-3xl font-bold text-white tracking-tight">مسار</h1>
+            <h1 className="text-3xl font-bold text-white tracking-tight">{lang === "ar" ? "مسار" : "Masar"}</h1>
             <p className="text-sidebar-foreground/60 text-sm mt-1">{t("auth.system")}</p>
           </div>
         </div>
