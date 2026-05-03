@@ -35,8 +35,22 @@ companiesRouter.get("/", async (req: Request, res: Response) => {
     const result = await Promise.all(
       allCompanies.map(async (co) => {
         const members = await db.select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, username: usersTable.username, role: usersTable.role, avatarUrl: usersTable.avatarUrl }).from(usersTable).where(eq(usersTable.companyId, co.id));
+        // The owner of a company should always appear in its members list,
+        // even if they are currently active in a different company they own.
+        // Switching active company must NOT remove them from their other companies.
+        const isOwned = ownedIds.has(co.id);
+        if (isOwned && !members.some(m => m.id === userId)) {
+          members.unshift({
+            id: currentUser.id,
+            name: currentUser.name,
+            email: currentUser.email,
+            username: currentUser.username,
+            role: currentUser.role,
+            avatarUrl: currentUser.avatarUrl,
+          });
+        }
         const pending = await db.select().from(invitationsTable).where(and(eq(invitationsTable.companyId, co.id), eq(invitationsTable.status, "pending")));
-        return { ...co, members, pendingCount: pending.length, isOwner: ownedIds.has(co.id) };
+        return { ...co, members, pendingCount: pending.length, isOwner: isOwned };
       })
     );
     res.json(result);

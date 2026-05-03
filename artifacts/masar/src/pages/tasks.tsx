@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   useListTasks, useCreateTask, useDeleteTask, useUpdateTask,
   useListUsers, useListProjects, useListTeams,
@@ -17,7 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, CheckSquare, Trash2, Send, Link, CheckCircle2, Circle } from "lucide-react";
+import { Plus, CheckSquare, Trash2, Send, Link, CheckCircle2, Circle, Upload, Paperclip, X, Loader2 } from "lucide-react";
+import { apiFetch } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
@@ -75,6 +76,35 @@ export function Tasks() {
   const [completeDialogTask, setCompleteDialogTask] = useState<Task | null>(null);
   const [proofUrl, setProofUrl] = useState("");
   const [completing, setCompleting] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const proofFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleProofFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setUploadingProof(true);
+    try {
+      const { uploadURL, objectPath } = await apiFetch("/api/storage/uploads/request-url", {
+        method: "POST",
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || "application/octet-stream" }),
+      }) as { uploadURL: string; objectPath: string };
+      const putRes = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error(`Upload failed: ${putRes.status}`);
+      setProofUrl(objectPath);
+      setUploadedFileName(file.name);
+      toast({ title: t("tasks.upload_success") || "تم رفع الملف" });
+    } catch (err) {
+      toast({ title: t("tasks.upload_error") || "فشل رفع الملف", variant: "destructive" });
+    } finally {
+      setUploadingProof(false);
+    }
+  };
 
   const { data: tasks, isLoading } = useListTasks();
   const { data: users } = useListUsers();
@@ -186,6 +216,15 @@ export function Tasks() {
   const openCompleteDialog = (task: Task) => {
     setCompleteDialogTask(task);
     setProofUrl(task.attachmentUrl ?? "");
+    setUploadedFileName(null);
+  };
+
+  // Convert a stored attachment value (either a full URL or an objectPath like
+  // "/objects/uploads/abc") into a browser-loadable URL.
+  const toServingUrl = (val: string | null | undefined): string => {
+    if (!val) return "";
+    if (val.startsWith("/objects/")) return `/api/storage${val}`;
+    return val;
   };
 
   const handleConfirmComplete = () => {
@@ -231,7 +270,10 @@ export function Tasks() {
 
   let filteredTasks = tasks ?? [];
   if (myTasksOnly && user) {
-    filteredTasks = filteredTasks.filter(t => t.assigneeId === user.id);
+    filteredTasks = filteredTasks.filter(t => {
+      const ids = (t as any).assigneeIds as number[] | undefined;
+      return t.assigneeId === user.id || (Array.isArray(ids) && ids.includes(user.id));
+    });
   }
   if (filterStatus !== "all") {
     filteredTasks = filteredTasks.filter(t => t.status === filterStatus);
@@ -282,9 +324,13 @@ export function Tasks() {
       ) : filteredTasks.length > 0 ? (
         <div className="space-y-2">
           {filteredTasks.map((task) => {
-            const assignee = users?.find(u => u.id === task.assigneeId);
+            const assigneeIds = (task as any).assigneeIds as number[] | undefined;
+            const assignees = assigneeIds && assigneeIds.length > 0
+              ? assigneeIds.map(id => users?.find(u => u.id === id)).filter(Boolean) as { id: number; name: string }[]
+              : (() => { const a = users?.find(u => u.id === task.assigneeId); return a ? [a] : []; })();
+            const team = (task as any).teamId ? teams?.find(t => t.id === (task as any).teamId) : null;
             const project = projects?.find(p => p.id === task.projectId);
-            const isMyTask = task.assigneeId === user?.id;
+            const isMyTask = task.assigneeId === user?.id || (assigneeIds?.includes(user?.id ?? -1) ?? false);
             const isCompleted = task.status === "completed";
             const canToggle = isMyTask || isManager;
             const canSubmitReview = isMyTask && isCompleted && (!task.reviewStatus || task.reviewStatus === "rejected");
@@ -313,10 +359,15 @@ export function Tasks() {
                       {task.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{task.description}</p>}
                       <div className="flex items-center gap-3 mt-2 flex-wrap">
                         {project && <span className="text-xs text-muted-foreground">{t("tasks.project_label")}: {project.name}</span>}
-                        {assignee && <span className="text-xs text-muted-foreground">{t("tasks.assignee_label")}: {assignee.name}</span>}
+                        {team && <span className="text-xs text-muted-foreground">{t("tasks.team_label") || (t("teams.title") + ":")} {team.name}</span>}
+                        {assignees.length > 0 && (
+                          <span className="text-xs text-muted-foreground">
+                            {t("tasks.assignee_label")}: {assignees.map(a => a.name).join("، ")}
+                          </span>
+                        )}
                         {task.dueDate && <span className="text-xs text-muted-foreground">{t("tasks.due_label")}: {format(new Date(task.dueDate), "dd/MM/yyyy")}</span>}
                         {task.attachmentUrl && (
-                          <a href={task.attachmentUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary flex items-center gap-1 hover:underline">
+                          <a href={toServingUrl(task.attachmentUrl)} target="_blank" rel="noopener noreferrer" className="text-xs text-primary flex items-center gap-1 hover:underline">
                             <Link className="h-3 w-3" />
                             {t("tasks.attachment_label").replace(" (اختياري)", "").replace(" (optional)", "")}
                           </a>
@@ -364,36 +415,95 @@ export function Tasks() {
       )}
 
       {/* Mark Complete Dialog */}
-      <Dialog open={!!completeDialogTask} onOpenChange={(o) => { if (!o) { setCompleteDialogTask(null); setProofUrl(""); } }}>
+      <Dialog open={!!completeDialogTask} onOpenChange={(o) => { if (!o) { setCompleteDialogTask(null); setProofUrl(""); setUploadedFileName(null); } }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("tasks.complete_dialog_title")}</DialogTitle>
             <DialogDescription>{t("tasks.complete_dialog_desc")}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-2">
+          <div className="space-y-4 py-2">
             {completeDialogTask && (
               <div className="p-3 rounded-lg bg-muted/50 border border-border">
                 <p className="text-sm font-medium text-foreground">{completeDialogTask.title}</p>
                 {completeDialogTask.description && <p className="text-xs text-muted-foreground mt-1">{completeDialogTask.description}</p>}
               </div>
             )}
+
+            {/* File upload */}
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">{t("tasks.upload_file") || "رفع ملف"}</label>
+              <input
+                ref={proofFileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleProofFileSelected}
+                data-testid="input-proof-file"
+              />
+              {proofUrl && proofUrl.startsWith("/objects/") ? (
+                <div className="flex items-center gap-2 p-2 rounded-lg border border-border bg-muted/30">
+                  <Paperclip className="h-4 w-4 text-primary flex-shrink-0" />
+                  <span className="text-xs text-foreground truncate flex-1">{uploadedFileName || (t("tasks.uploaded_file") || "ملف مرفوع")}</span>
+                  <a
+                    href={toServingUrl(proofUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-primary hover:underline"
+                  >
+                    {t("common.view") || "عرض"}
+                  </a>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    onClick={() => { setProofUrl(""); setUploadedFileName(null); }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={() => proofFileInputRef.current?.click()}
+                  disabled={uploadingProof}
+                  data-testid="button-upload-proof"
+                >
+                  {uploadingProof
+                    ? <><Loader2 className="h-4 w-4 animate-spin" /> {t("common.uploading") || "جارٍ الرفع..."}</>
+                    : <><Upload className="h-4 w-4" /> {t("tasks.choose_file") || "اختر ملفًا"}</>
+                  }
+                </Button>
+              )}
+            </div>
+
+            {/* OR separator */}
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-px bg-border" />
+              <span className="text-xs text-muted-foreground">{t("common.or") || "أو"}</span>
+              <div className="flex-1 h-px bg-border" />
+            </div>
+
+            {/* URL input */}
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t("tasks.proof_url")}</label>
               <Input
-                value={proofUrl}
-                onChange={e => setProofUrl(e.target.value)}
+                value={proofUrl && !proofUrl.startsWith("/objects/") ? proofUrl : ""}
+                onChange={e => { setProofUrl(e.target.value); setUploadedFileName(null); }}
                 placeholder={t("tasks.attachment_hint")}
+                disabled={!!(proofUrl && proofUrl.startsWith("/objects/"))}
                 data-testid="input-proof-url"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setCompleteDialogTask(null); setProofUrl(""); }}>
+            <Button variant="outline" onClick={() => { setCompleteDialogTask(null); setProofUrl(""); setUploadedFileName(null); }}>
               {t("common.cancel")}
             </Button>
             <Button
               onClick={handleConfirmComplete}
-              disabled={completing}
+              disabled={completing || uploadingProof}
               data-testid="button-confirm-complete"
             >
               <CheckCircle2 className="h-4 w-4 me-1.5" />

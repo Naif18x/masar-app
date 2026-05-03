@@ -23,4 +23,6 @@ export interface CreateTaskBody {
   assigneeIds?: number[];
   /** @nullable */
   dueDate?: Date | null;
+  /** @nullable */
+  attachmentUrl?: string | null;
 }

@@ -12,6 +12,7 @@ import { authRouter } from "./auth";
 import { invitationsRouter } from "./invitations";
 import { companiesRouter } from "./companies";
 import { rolesRouter } from "./roles";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(dashboardRouter);
 router.use("/assistant", assistantRouter);
 router.use("/companies", companiesRouter);
 router.use("/roles", rolesRouter);
+router.use(storageRouter);
 
 export default router;

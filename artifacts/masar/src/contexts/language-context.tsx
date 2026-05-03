@@ -464,8 +464,15 @@ const translations: Record<string, Record<Lang, string>> = {
   // Task completion dialog
   "tasks.mark_complete":          { ar: "تأكيد الإنجاز",             en: "Mark Complete" },
   "tasks.complete_dialog_title":  { ar: "تأكيد إتمام المهمة",         en: "Confirm Task Completion" },
-  "tasks.complete_dialog_desc":   { ar: "أضف رابط إثبات العمل (اختياري) ثم أكد الإتمام.", en: "Optionally add a proof attachment URL, then confirm completion." },
-  "tasks.proof_url":              { ar: "رابط إثبات العمل",           en: "Proof Attachment URL" },
+  "tasks.complete_dialog_desc":   { ar: "ارفع ملفًا أو أضف رابطًا كإثبات للعمل (اختياري)، ثم أكد الإتمام.", en: "Upload a file or add a URL as proof of work (optional), then confirm completion." },
+  "tasks.proof_url":              { ar: "رابط إثبات العمل",           en: "Proof URL" },
+  "tasks.upload_file":            { ar: "رفع ملف كإثبات",             en: "Upload Proof File" },
+  "tasks.choose_file":            { ar: "اختر ملفًا من جهازك",        en: "Choose a file" },
+  "tasks.uploaded_file":          { ar: "ملف مرفوع",                  en: "Uploaded file" },
+  "tasks.upload_success":         { ar: "تم رفع الملف بنجاح",         en: "File uploaded successfully" },
+  "tasks.upload_error":           { ar: "فشل رفع الملف",              en: "File upload failed" },
+  "common.uploading":             { ar: "جارٍ الرفع...",              en: "Uploading..." },
+  "common.or":                    { ar: "أو",                          en: "or" },
   "tasks.completed_success":      { ar: "تم تحديد المهمة كمكتملة",   en: "Task marked as complete" },
   "tasks.undo_complete":          { ar: "إلغاء الإنجاز",              en: "Undo Completion" },
 

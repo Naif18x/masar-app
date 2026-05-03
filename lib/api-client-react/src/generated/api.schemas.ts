@@ -5,6 +5,21 @@
  * MASAR - Project and Team Management System API
  * OpenAPI spec version: 0.1.0
  */
+export interface UploadUrlRequest {
+  /** @minLength 1 */
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  /** @minLength 1 */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  metadata?: UploadUrlRequest;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -200,6 +215,19 @@ export const TaskPriority = {
   critical: "critical",
 } as const;
 
+/**
+ * @nullable
+ */
+export type TaskReviewStatus =
+  | (typeof TaskReviewStatus)[keyof typeof TaskReviewStatus]
+  | null;
+
+export const TaskReviewStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
 export interface Task {
   id: number;
   title: string;
@@ -216,6 +244,10 @@ export interface Task {
   assigneeIds?: number[];
   /** @nullable */
   dueDate?: string | null;
+  /** @nullable */
+  attachmentUrl?: string | null;
+  /** @nullable */
+  reviewStatus?: TaskReviewStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -255,6 +287,8 @@ export interface CreateTaskBody {
   assigneeIds?: number[];
   /** @nullable */
   dueDate?: string | null;
+  /** @nullable */
+  attachmentUrl?: string | null;
 }
 
 export type UpdateTaskBodyStatus =
@@ -277,6 +311,19 @@ export const UpdateTaskBodyPriority = {
   critical: "critical",
 } as const;
 
+/**
+ * @nullable
+ */
+export type UpdateTaskBodyReviewStatus =
+  | (typeof UpdateTaskBodyReviewStatus)[keyof typeof UpdateTaskBodyReviewStatus]
+  | null;
+
+export const UpdateTaskBodyReviewStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
 export interface UpdateTaskBody {
   title?: string;
   /** @nullable */
@@ -288,7 +335,14 @@ export interface UpdateTaskBody {
   /** @nullable */
   assigneeId?: number | null;
   /** @nullable */
+  teamId?: number | null;
+  assigneeIds?: number[];
+  /** @nullable */
   dueDate?: string | null;
+  /** @nullable */
+  attachmentUrl?: string | null;
+  /** @nullable */
+  reviewStatus?: UpdateTaskBodyReviewStatus;
 }
 
 export interface Team {

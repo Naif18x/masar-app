@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { UpdateTaskBodyPriority } from "./updateTaskBodyPriority";
+import type { UpdateTaskBodyReviewStatus } from "./updateTaskBodyReviewStatus";
 import type { UpdateTaskBodyStatus } from "./updateTaskBodyStatus";
 
 export interface UpdateTaskBody {
@@ -19,5 +20,12 @@ export interface UpdateTaskBody {
   /** @nullable */
   assigneeId?: number | null;
   /** @nullable */
+  teamId?: number | null;
+  assigneeIds?: number[];
+  /** @nullable */
   dueDate?: Date | null;
+  /** @nullable */
+  attachmentUrl?: string | null;
+  /** @nullable */
+  reviewStatus?: UpdateTaskBodyReviewStatus;
 }

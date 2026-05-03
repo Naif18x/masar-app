@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TaskPriority } from "./taskPriority";
+import type { TaskReviewStatus } from "./taskReviewStatus";
 import type { TaskStatus } from "./taskStatus";
 
 export interface Task {
@@ -24,6 +25,10 @@ export interface Task {
   assigneeIds?: number[];
   /** @nullable */
   dueDate?: Date | null;
+  /** @nullable */
+  attachmentUrl?: string | null;
+  /** @nullable */
+  reviewStatus?: TaskReviewStatus;
   createdAt: Date;
   updatedAt: Date;
 }

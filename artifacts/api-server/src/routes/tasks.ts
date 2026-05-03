@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import { eq, and, inArray, or } from "drizzle-orm";
 import { db, tasksTable, projectsTable, taskAssigneesTable, usersTable, teamsTable, notificationsTable } from "@workspace/db";
 import { requireUser, requirePermission } from "../lib/scope";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { getObjectAclPolicy } from "../lib/objectAcl";
 import {
   CreateTaskBody,
   UpdateTaskBody,
@@ -16,6 +18,42 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
+const objectStorageService = new ObjectStorageService();
+
+// Claim ACL ownership on a freshly uploaded object the first time it's
+// attached to a task. To prevent ownership-takeover of someone else's
+// existing object, we ONLY claim when:
+//   - the object exists, AND
+//   - it has no ACL yet (first claim), OR the current user is already
+//     the owner (idempotent re-attach).
+// Returns true on successful claim or no-op (already-owned), false if
+// the object cannot be safely claimed (does not exist, owned by someone
+// else, or storage error). Callers should reject the request with 403
+// when this returns false for a /objects/* attachmentUrl.
+async function tryClaimAttachmentAcl(
+  attachmentUrl: string | null | undefined,
+  userId: number,
+  log: { warn: (...args: unknown[]) => void },
+): Promise<boolean> {
+  if (!attachmentUrl || !attachmentUrl.startsWith("/objects/")) return true;
+  try {
+    const objectFile = await objectStorageService.getObjectEntityFile(attachmentUrl);
+    const existing = await getObjectAclPolicy(objectFile);
+    if (existing) {
+      // Already owned by someone — only allow if it's already this user.
+      return existing.owner === String(userId);
+    }
+    // No ACL yet — first claim.
+    await objectStorageService.trySetObjectEntityAclPolicy(attachmentUrl, {
+      owner: String(userId),
+      visibility: "private",
+    });
+    return true;
+  } catch (err) {
+    log.warn({ err, attachmentUrl }, "Failed to claim ACL on task attachment");
+    return false;
+  }
+}
 
 async function recalcProjectProgress(projectId: number) {
   const allTasks = await db.select().from(tasksTable).where(eq(tasksTable.projectId, projectId));
@@ -148,6 +186,16 @@ router.post("/tasks", async (req, res): Promise<void> => {
   }
 
   const { assigneeIds, ...taskFields } = parsed.data as typeof parsed.data & { assigneeIds?: number[] };
+
+  // Validate ACL on attachment BEFORE inserting, so we don't leave an orphan task.
+  if (typeof taskFields.attachmentUrl === "string") {
+    const ok = await tryClaimAttachmentAcl(taskFields.attachmentUrl as string, user.id, req.log);
+    if (!ok) {
+      res.status(403).json({ error: "Cannot attach this object" });
+      return;
+    }
+  }
+
   const [task] = await db.insert(tasksTable).values(taskFields).returning();
 
   // Persist multi-assignees (filtered to same-company members).
@@ -232,8 +280,38 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
       return;
     }
   }
+  // Validate single assigneeId tenant on PATCH (parity with POST).
+  if ("assigneeId" in parsed.data && parsed.data.assigneeId != null) {
+    const allowed = await filterCompanyUsers([parsed.data.assigneeId], user.companyId);
+    if (allowed.length === 0) {
+      res.status(403).json({ error: "Assignee does not belong to your company" });
+      return;
+    }
+  }
 
-  const { assigneeIds, ...taskFields } = parsed.data as typeof parsed.data & { assigneeIds?: number[] };
+  // Privileged/derived field handling on the generic PATCH path:
+  // - "approved" / "rejected" must transition only via POST /tasks/:id/review
+  //   (manager-only). "pending" (assignee submitting for review) and explicit
+  //   null (undo completion) are allowed here.
+  const { assigneeIds, reviewStatus, ...rest } =
+    parsed.data as typeof parsed.data & { assigneeIds?: number[]; reviewStatus?: unknown };
+  const taskFields: Record<string, unknown> = { ...rest };
+  if (reviewStatus === null || reviewStatus === "pending") {
+    taskFields.reviewStatus = reviewStatus;
+  } else if (reviewStatus !== undefined) {
+    res.status(403).json({ error: "reviewStatus can only be set via /tasks/:id/review" });
+    return;
+  }
+
+  // Validate ACL on attachment BEFORE updating.
+  if (typeof taskFields.attachmentUrl === "string") {
+    const ok = await tryClaimAttachmentAcl(taskFields.attachmentUrl as string, user.id, req.log);
+    if (!ok) {
+      res.status(403).json({ error: "Cannot attach this object" });
+      return;
+    }
+  }
+
   const [task] = await db.update(tasksTable).set(taskFields).where(eq(tasksTable.id, params.data.id)).returning();
 
   // If assigneeIds was explicitly provided, replace the set.
