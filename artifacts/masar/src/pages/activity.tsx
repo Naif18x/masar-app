@@ -26,6 +26,7 @@ import {
   AlertCircle,
   Clock,
   Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { ar as arLocale } from "date-fns/locale";
@@ -46,7 +47,7 @@ const priorityBadge: Record<string, string> = {
 };
 
 export function Activity() {
-  const { t, lang } = useLanguage();
+  const { t, lang, dir } = useLanguage();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const dateLocale = lang === "ar" ? arLocale : undefined;
@@ -157,8 +158,8 @@ export function Activity() {
         </Link>
       </div>
 
-      <Tabs defaultValue="tasks" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 max-w-md">
+      <Tabs defaultValue="tasks" dir={dir} className="w-full">
+        <TabsList className="grid grid-cols-3 w-full max-w-md mx-auto">
           <TabsTrigger value="tasks" data-testid="tab-tasks" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm font-medium">{t("activity.tab_tasks")}</TabsTrigger>
           <TabsTrigger value="projects" data-testid="tab-projects" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm font-medium">{t("activity.tab_projects")}</TabsTrigger>
           <TabsTrigger value="feed" data-testid="tab-feed" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm font-medium">{t("activity.tab_feed")}</TabsTrigger>
@@ -232,8 +233,8 @@ export function Activity() {
                         </div>
                       </div>
                       <Link href="/tasks">
-                        <Button variant="ghost" size="sm" data-testid={`activity-task-open-${tk.id}`}>
-                          {t("activity.open")}
+                        <Button variant="default" size="default" className="gap-1.5 shadow-sm" data-testid={`activity-task-open-${tk.id}`}>
+                          {t("activity.open")} <ArrowRight className={`h-4 w-4 ${dir === "rtl" ? "rotate-180" : ""}`} />
                         </Button>
                       </Link>
                     </CardContent>
@@ -282,8 +283,8 @@ export function Activity() {
                       </div>
                     </div>
                     <Link href={`/projects/${p.id}`}>
-                      <Button variant="ghost" size="sm" data-testid={`activity-project-open-${p.id}`}>
-                        {t("activity.open")}
+                      <Button variant="default" size="default" className="gap-1.5 shadow-sm" data-testid={`activity-project-open-${p.id}`}>
+                        {t("activity.open")} <ArrowRight className={`h-4 w-4 ${dir === "rtl" ? "rotate-180" : ""}`} />
                       </Button>
                     </Link>
                   </div>
