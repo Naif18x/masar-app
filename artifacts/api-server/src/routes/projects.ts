@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray } from "drizzle-orm";
-import { db, projectsTable, tasksTable } from "@workspace/db";
+import { eq, and, inArray, or } from "drizzle-orm";
+import { db, projectsTable, tasksTable, projectMembersTable, usersTable } from "@workspace/db";
 import { requireUser, requirePermission } from "../lib/scope";
 import {
   CreateProjectBody,
@@ -123,6 +123,68 @@ router.get("/projects/:id/tasks", async (req, res): Promise<void> => {
   }
   const tasks = await db.select().from(tasksTable).where(eq(tasksTable.projectId, params.data.id)).orderBy(tasksTable.createdAt);
   res.json(ListProjectTasksResponse.parse(tasks));
+});
+
+// --- Project members ---
+router.get("/projects/:id/members", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  const id = parseInt(req.params.id, 10);
+  if (Number.isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+  if (!project || !user.companyId || project.companyId !== user.companyId) {
+    res.status(404).json({ error: "Project not found" }); return;
+  }
+  // Defense-in-depth: only return users that ALSO belong to the same company,
+  // protecting against legacy/inconsistent rows that could leak PII across tenants.
+  const rows = await db
+    .select({ id: usersTable.id, name: usersTable.name, username: usersTable.username, email: usersTable.email, avatarUrl: usersTable.avatarUrl })
+    .from(projectMembersTable)
+    .innerJoin(usersTable, eq(usersTable.id, projectMembersTable.userId))
+    .where(and(eq(projectMembersTable.projectId, id), eq(usersTable.companyId, project.companyId!)));
+  res.json(rows);
+});
+
+router.post("/projects/:id/members", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  const id = parseInt(req.params.id, 10);
+  if (Number.isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+  if (!project || !user.companyId || project.companyId !== user.companyId) {
+    res.status(404).json({ error: "Project not found" }); return;
+  }
+  // Only managers or the project owner can add members.
+  if (user.role !== "manager" && project.managerId !== user.id) {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
+  const userId = Number(req.body?.userId);
+  if (!Number.isFinite(userId)) { res.status(400).json({ error: "userId required" }); return; }
+  // Validate target belongs to same company.
+  const [target] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
+  if (!target || target.companyId !== user.companyId) {
+    res.status(403).json({ error: "User does not belong to your company" }); return;
+  }
+  await db.insert(projectMembersTable).values({ projectId: id, userId }).onConflictDoNothing();
+  res.status(201).json({ projectId: id, userId });
+});
+
+router.delete("/projects/:id/members/:userId", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  const id = parseInt(req.params.id, 10);
+  const userId = parseInt(req.params.userId, 10);
+  if (Number.isNaN(id) || Number.isNaN(userId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+  if (!project || !user.companyId || project.companyId !== user.companyId) {
+    res.status(404).json({ error: "Project not found" }); return;
+  }
+  if (user.role !== "manager" && project.managerId !== user.id) {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
+  await db.delete(projectMembersTable)
+    .where(and(eq(projectMembersTable.projectId, id), eq(projectMembersTable.userId, userId)));
+  res.sendStatus(204);
 });
 
 export default router;

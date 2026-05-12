@@ -24,6 +24,7 @@ import { useAuth, apiFetch } from "@/contexts/auth-context";
 const ALL_PERMISSIONS = [
   "manage_teams", "manage_users", "create_projects", "delete_projects",
   "create_tasks", "delete_tasks", "manage_roles", "manage_company", "view_analytics",
+  "view_dashboard",
 ] as const;
 
 type Permission = typeof ALL_PERMISSIONS[number];

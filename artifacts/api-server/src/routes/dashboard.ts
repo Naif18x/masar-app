@@ -1,7 +1,17 @@
 import { Router, type IRouter } from "express";
 import { eq, and, count, sql, inArray } from "drizzle-orm";
 import { db, projectsTable, tasksTable, usersTable, teamsTable } from "@workspace/db";
-import { requireUser } from "../lib/scope";
+import { requireUser, userHasPermission } from "../lib/scope";
+
+async function requireDashboardAccess(req: Parameters<typeof requireUser>[0], res: Parameters<typeof requireUser>[1]) {
+  const user = await requireUser(req, res);
+  if (!user) return null;
+  if (!(await userHasPermission(user, "view_dashboard"))) {
+    res.status(403).json({ error: "Forbidden" });
+    return null;
+  }
+  return user;
+}
 import {
   GetDashboardSummaryResponse,
   GetRecentActivityResponse,
@@ -29,7 +39,7 @@ async function getCompanyProjectIds(companyId: number): Promise<number[]> {
 }
 
 router.get("/dashboard/summary", async (req, res): Promise<void> => {
-  const user = await requireUser(req, res);
+  const user = await requireDashboardAccess(req, res);
   if (!user) return;
   if (!user.companyId) {
     res.json(GetDashboardSummaryResponse.parse(EMPTY_SUMMARY));
@@ -77,7 +87,7 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
 });
 
 router.get("/dashboard/activity", async (req, res): Promise<void> => {
-  const user = await requireUser(req, res);
+  const user = await requireDashboardAccess(req, res);
   if (!user) return;
   if (!user.companyId) {
     res.json([]);
@@ -127,7 +137,7 @@ router.get("/dashboard/activity", async (req, res): Promise<void> => {
 });
 
 router.get("/dashboard/performance", async (req, res): Promise<void> => {
-  const user = await requireUser(req, res);
+  const user = await requireDashboardAccess(req, res);
   if (!user) return;
   if (!user.companyId) {
     res.json([]);
@@ -170,7 +180,7 @@ router.get("/dashboard/performance", async (req, res): Promise<void> => {
 });
 
 router.get("/dashboard/task-stats", async (req, res): Promise<void> => {
-  const user = await requireUser(req, res);
+  const user = await requireDashboardAccess(req, res);
   if (!user) return;
   if (!user.companyId) {
     res.json(GetTaskStatsResponse.parse(EMPTY_TASK_STATS));
@@ -213,7 +223,7 @@ router.get("/dashboard/task-stats", async (req, res): Promise<void> => {
 });
 
 router.get("/dashboard/member-summary", async (req, res): Promise<void> => {
-  const user = await requireUser(req, res);
+  const user = await requireDashboardAccess(req, res);
   if (!user) return;
   const { userId } = req.query;
   if (!userId) {

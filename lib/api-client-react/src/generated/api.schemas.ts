@@ -248,6 +248,13 @@ export interface Task {
   attachmentUrl?: string | null;
   /** @nullable */
   reviewStatus?: TaskReviewStatus;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  progress?: number;
+  /** @nullable */
+  createdById?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -289,6 +296,11 @@ export interface CreateTaskBody {
   dueDate?: string | null;
   /** @nullable */
   attachmentUrl?: string | null;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  progress?: number;
 }
 
 export type UpdateTaskBodyStatus =
@@ -343,6 +355,11 @@ export interface UpdateTaskBody {
   attachmentUrl?: string | null;
   /** @nullable */
   reviewStatus?: UpdateTaskBodyReviewStatus;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  progress?: number;
 }
 
 export interface Team {

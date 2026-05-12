@@ -28,7 +28,7 @@ export function Sidebar() {
   const [location] = useLocation();
   const [collapsed, setCollapsed] = React.useState(false);
   const { data: notifications } = useListNotifications();
-  const { user, logout } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const [pendingInvites, setPendingInvites] = useState(0);
   
@@ -47,9 +47,10 @@ export function Sidebar() {
   const isManager = user?.role === "manager";
 
   type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; badge?: number };
+  const canViewDashboard = hasPermission("view_dashboard");
   // Grouped sections — rendered with thin dividers between them.
   const navGroups: NavItem[][] = [
-    [{ href: "/", label: t("nav.dashboard"), icon: LayoutDashboard }],
+    canViewDashboard ? [{ href: "/", label: t("nav.dashboard"), icon: LayoutDashboard }] : [],
     [
       { href: "/companies", label: t("nav.companies"), icon: Building2 },
       { href: "/projects", label: t("nav.projects"), icon: FolderKanban },

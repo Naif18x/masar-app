@@ -7,3 +7,4 @@ export * from "./comments";
 export * from "./companies";
 export * from "./invitations";
 export * from "./roles";
+export * from "./project-members";

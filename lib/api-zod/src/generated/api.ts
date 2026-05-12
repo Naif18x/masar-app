@@ -196,6 +196,9 @@ export const ListProjectTasksParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const listProjectTasksResponseProgressMin = 0;
+export const listProjectTasksResponseProgressMax = 100;
+
 export const ListProjectTasksResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),
@@ -216,6 +219,12 @@ export const ListProjectTasksResponseItem = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  progress: zod
+    .number()
+    .min(listProjectTasksResponseProgressMin)
+    .max(listProjectTasksResponseProgressMax)
+    .optional(),
+  createdById: zod.number().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -224,6 +233,9 @@ export const ListProjectTasksResponse = zod.array(ListProjectTasksResponseItem);
 /**
  * @summary List all tasks
  */
+export const listTasksResponseProgressMin = 0;
+export const listTasksResponseProgressMax = 100;
+
 export const ListTasksResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),
@@ -244,6 +256,12 @@ export const ListTasksResponseItem = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  progress: zod
+    .number()
+    .min(listTasksResponseProgressMin)
+    .max(listTasksResponseProgressMax)
+    .optional(),
+  createdById: zod.number().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -252,6 +270,9 @@ export const ListTasksResponse = zod.array(ListTasksResponseItem);
 /**
  * @summary Create a task
  */
+export const createTaskBodyProgressMin = 0;
+export const createTaskBodyProgressMax = 100;
+
 export const CreateTaskBody = zod.object({
   title: zod.string(),
   description: zod.string().nullish(),
@@ -263,6 +284,11 @@ export const CreateTaskBody = zod.object({
   assigneeIds: zod.array(zod.number()).optional(),
   dueDate: zod.coerce.date().nullish(),
   attachmentUrl: zod.string().nullish(),
+  progress: zod
+    .number()
+    .min(createTaskBodyProgressMin)
+    .max(createTaskBodyProgressMax)
+    .optional(),
 });
 
 /**
@@ -271,6 +297,9 @@ export const CreateTaskBody = zod.object({
 export const GetTaskParams = zod.object({
   id: zod.coerce.number(),
 });
+
+export const getTaskResponseProgressMin = 0;
+export const getTaskResponseProgressMax = 100;
 
 export const GetTaskResponse = zod.object({
   id: zod.number(),
@@ -292,6 +321,12 @@ export const GetTaskResponse = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  progress: zod
+    .number()
+    .min(getTaskResponseProgressMin)
+    .max(getTaskResponseProgressMax)
+    .optional(),
+  createdById: zod.number().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -302,6 +337,9 @@ export const GetTaskResponse = zod.object({
 export const UpdateTaskParams = zod.object({
   id: zod.coerce.number(),
 });
+
+export const updateTaskBodyProgressMin = 0;
+export const updateTaskBodyProgressMax = 100;
 
 export const UpdateTaskBody = zod.object({
   title: zod.string().optional(),
@@ -322,7 +360,15 @@ export const UpdateTaskBody = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  progress: zod
+    .number()
+    .min(updateTaskBodyProgressMin)
+    .max(updateTaskBodyProgressMax)
+    .optional(),
 });
+
+export const updateTaskResponseProgressMin = 0;
+export const updateTaskResponseProgressMax = 100;
 
 export const UpdateTaskResponse = zod.object({
   id: zod.number(),
@@ -344,6 +390,12 @@ export const UpdateTaskResponse = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  progress: zod
+    .number()
+    .min(updateTaskResponseProgressMin)
+    .max(updateTaskResponseProgressMax)
+    .optional(),
+  createdById: zod.number().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });

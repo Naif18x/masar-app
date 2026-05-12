@@ -19,7 +19,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowRight, ArrowLeft, CheckSquare, Plus, Settings2, Link, CheckCircle2, Circle, Send } from "lucide-react";
+import { ArrowRight, ArrowLeft, CheckSquare, Plus, Settings2, Link, CheckCircle2, Circle, Send, UserPlus, Users as UsersIcon, X } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+import { apiFetch } from "@/contexts/auth-context";
+import { useEffect } from "react";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
 import { useAuth } from "@/contexts/auth-context";
@@ -59,6 +62,52 @@ export function ProjectDetail() {
   const [completeDialogTask, setCompleteDialogTask] = useState<Task | null>(null);
   const [proofUrl, setProofUrl] = useState("");
   const [completing, setCompleting] = useState(false);
+
+  type Member = { id: number; name: string; username: string | null; email: string; avatarUrl: string | null };
+  const [members, setMembers] = useState<Member[]>([]);
+  const [memberDialogOpen, setMemberDialogOpen] = useState(false);
+  const [memberToAdd, setMemberToAdd] = useState<string>("");
+
+  const loadMembers = () => {
+    if (!projectId) return;
+    apiFetch(`/api/projects/${projectId}/members`)
+      .then((d) => setMembers(d as Member[]))
+      .catch(() => setMembers([]));
+  };
+  useEffect(() => { loadMembers(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [projectId]);
+
+  const isProjectOwner = !!project && project.managerId === user?.id;
+  const canManageMembers = isManager || isProjectOwner;
+
+  const handleAddMember = async () => {
+    if (!memberToAdd) return;
+    try {
+      await apiFetch(`/api/projects/${projectId}/members`, {
+        method: "POST",
+        body: JSON.stringify({ userId: parseInt(memberToAdd, 10) }),
+      });
+      setMemberToAdd("");
+      loadMembers();
+      toast({ title: t("common.saved") || "Saved" });
+    } catch {
+      toast({ title: t("common.error") || "Error", variant: "destructive" });
+    }
+  };
+  const handleRemoveMember = async (uid: number) => {
+    try {
+      await apiFetch(`/api/projects/${projectId}/members/${uid}`, { method: "DELETE" });
+      loadMembers();
+    } catch {
+      toast({ title: t("common.error") || "Error", variant: "destructive" });
+    }
+  };
+
+  const handleProgressChange = (taskId: number, progress: number) => {
+    updateTask.mutate(
+      { id: taskId, data: { progress } },
+      { onSuccess: () => invalidateAll() },
+    );
+  };
 
   const statusLabels: Record<string, string> = {
     active: t("projects.status_active"),
@@ -296,7 +345,7 @@ export function ProjectDetail() {
               {tasks.map((task) => {
                 const assignee = users?.find(u => u.id === task.assigneeId);
                 const isCompleted = task.status === "completed";
-                const isMyTask = task.assigneeId === user?.id;
+                const isMyTask = task.assigneeId === user?.id || (task.assigneeIds?.includes(user?.id ?? -1) ?? false);
                 const canToggle = isMyTask || isManager;
                 const canSubmitReview = isMyTask && isCompleted && (!task.reviewStatus || task.reviewStatus === "rejected");
 
@@ -328,6 +377,20 @@ export function ProjectDetail() {
                           </a>
                         )}
                       </div>
+                      {canToggle && !isCompleted && (
+                        <div className="mt-2 flex items-center gap-2">
+                          <Slider
+                            value={[task.progress ?? 0]}
+                            min={0}
+                            max={100}
+                            step={5}
+                            onValueChange={(v) => handleProgressChange(task.id, v[0])}
+                            className="w-40"
+                            data-testid={`slider-progress-${task.id}`}
+                          />
+                          <span className="text-xs text-muted-foreground w-10">{task.progress ?? 0}%</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 flex-shrink-0">
@@ -367,6 +430,85 @@ export function ProjectDetail() {
           )}
         </CardContent>
       </Card>
+
+      {/* Project Members */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <UsersIcon className="h-5 w-5 text-primary" />
+              {t("projects.members_title") || "Project Members"}
+            </CardTitle>
+            {canManageMembers && (
+              <Button size="sm" variant="outline" onClick={() => setMemberDialogOpen(true)} data-testid="button-add-member">
+                <UserPlus className="h-4 w-4 me-1" />
+                {t("teams.add_member") || "Add Member"}
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {members.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">{t("projects.no_members") || "No members yet."}</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+              {members.map((m) => {
+                const memberTasks = tasks?.filter(tk => tk.assigneeId === m.id) ?? [];
+                const total = memberTasks.length;
+                const done = memberTasks.filter(tk => tk.status === "completed").length;
+                const overdue = memberTasks.filter(tk => tk.status === "overdue").length;
+                const status = total === 0 ? (t("tasks.todo") || "Not started")
+                  : overdue > 0 ? (t("dashboard.overdue") || "Late")
+                  : done === total ? (t("tasks.done") || "Done")
+                  : (t("tasks.doing") || "Working");
+                return (
+                  <div key={m.id} className="flex items-center justify-between p-2 rounded-lg border border-border bg-muted/30">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                        <span className="text-xs font-medium">{m.name.charAt(0).toUpperCase()}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate">{m.name}</p>
+                        <p className="text-xs text-muted-foreground">{status} · {done}/{total}</p>
+                      </div>
+                    </div>
+                    {canManageMembers && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={() => handleRemoveMember(m.id)} data-testid={`button-remove-member-${m.id}`}>
+                        <X className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Add Member Dialog */}
+      <Dialog open={memberDialogOpen} onOpenChange={setMemberDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("teams.add_member") || "Add Member"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <Select value={memberToAdd} onValueChange={setMemberToAdd}>
+              <SelectTrigger><SelectValue placeholder={t("tasks.select_member") || "Select user"} /></SelectTrigger>
+              <SelectContent>
+                {users
+                  ?.filter(u => !members.some(m => m.id === u.id))
+                  .map(u => <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMemberDialogOpen(false)}>{t("common.cancel")}</Button>
+            <Button onClick={async () => { await handleAddMember(); setMemberDialogOpen(false); }} disabled={!memberToAdd} data-testid="button-confirm-add-member">
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Mark Complete Dialog */}
       <Dialog open={!!completeDialogTask} onOpenChange={(o) => { if (!o) { setCompleteDialogTask(null); setProofUrl(""); } }}>

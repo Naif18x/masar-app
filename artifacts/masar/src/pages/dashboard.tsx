@@ -12,6 +12,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/auth-context";
 import { apiFetch } from "@/contexts/auth-context";
 import { useEffect, useState } from "react";
+import { ShieldAlert } from "lucide-react";
 
 const COLORS = ["hsl(185,85%,35%)", "hsl(220,80%,55%)", "hsl(142,60%,50%)", "hsl(0,75%,60%)"];
 
@@ -343,7 +344,25 @@ function ManagerDashboard() {
   );
 }
 
+function NoAccessState() {
+  const { t } = useLanguage();
+  return (
+    <Card className="border-dashed">
+      <CardContent className="py-16 text-center space-y-3">
+        <div className="w-16 h-16 mx-auto rounded-full bg-destructive/10 flex items-center justify-center">
+          <ShieldAlert className="h-8 w-8 text-destructive" />
+        </div>
+        <h2 className="text-xl font-semibold">{t("common.no_access") || "No access"}</h2>
+        <p className="text-muted-foreground text-sm max-w-md mx-auto">
+          {t("dashboard.no_access_desc") || "You don't have permission to view the dashboard."}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function Dashboard() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  if (user && !hasPermission("view_dashboard")) return <NoAccessState />;
   return user?.role === "manager" ? <ManagerDashboard /> : <MemberDashboard />;
 }

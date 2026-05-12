@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, inArray, or } from "drizzle-orm";
-import { db, tasksTable, projectsTable, taskAssigneesTable, usersTable, teamsTable, notificationsTable } from "@workspace/db";
+import { db, tasksTable, projectsTable, taskAssigneesTable, usersTable, teamsTable, notificationsTable, projectMembersTable } from "@workspace/db";
 import { requireUser, requirePermission } from "../lib/scope";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { getObjectAclPolicy } from "../lib/objectAcl";
@@ -196,14 +196,32 @@ router.post("/tasks", async (req, res): Promise<void> => {
     }
   }
 
-  const [task] = await db.insert(tasksTable).values(taskFields).returning();
+  const [task] = await db.insert(tasksTable).values({ ...taskFields, createdById: user.id }).returning();
 
   // Persist multi-assignees (filtered to same-company members).
+  let allowedAssigneeIds: number[] = [];
   if (Array.isArray(assigneeIds) && assigneeIds.length > 0) {
-    const allowed = await filterCompanyUsers(assigneeIds, user.companyId);
-    if (allowed.length > 0) {
-      await db.insert(taskAssigneesTable).values(allowed.map(uid => ({ taskId: task.id, userId: uid })));
+    allowedAssigneeIds = await filterCompanyUsers(assigneeIds, user.companyId);
+    if (allowedAssigneeIds.length > 0) {
+      await db.insert(taskAssigneesTable).values(allowedAssigneeIds.map(uid => ({ taskId: task.id, userId: uid })));
     }
+  }
+
+  // Notify all assignees that they were assigned a new task.
+  const notifyIds = new Set<number>(allowedAssigneeIds);
+  if (task.assigneeId) notifyIds.add(task.assigneeId);
+  notifyIds.delete(user.id);
+  if (notifyIds.size > 0) {
+    await db.insert(notificationsTable).values(
+      Array.from(notifyIds).map(uid => ({
+        userId: uid,
+        actorUserId: user.id,
+        companyId: user.companyId ?? null,
+        title: "مهمة جديدة",
+        message: `أسند إليك ${user.name} مهمة "${task.title}".`,
+        type: "task_assigned" as const,
+      }))
+    );
   }
 
   if (task.projectId) {
@@ -256,6 +274,21 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
   if (!existing || !user.companyId) {
     res.status(404).json({ error: "Task not found" });
     return;
+  }
+  // Edit access: managers always; otherwise must be a current assignee
+  // (primary assigneeId or in task_assignees join).
+  if (user.role !== "manager") {
+    const isPrimary = existing.assigneeId === user.id;
+    let isJoined = false;
+    if (!isPrimary) {
+      const [link] = await db.select().from(taskAssigneesTable)
+        .where(and(eq(taskAssigneesTable.taskId, existing.id), eq(taskAssigneesTable.userId, user.id)));
+      isJoined = !!link;
+    }
+    if (!isPrimary && !isJoined) {
+      res.status(403).json({ error: "Only assignees or managers can edit this task" });
+      return;
+    }
   }
   // Disallow orphaning a task; if reassigning, ensure destination project belongs to same tenant.
   if ("projectId" in parsed.data) {
@@ -327,13 +360,34 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
 
   if (task.projectId) await recalcProjectProgress(task.projectId);
   const hydrated = await hydrateTask(task);
+
+  // Notify project owner / task creator when assignee submits proof for review.
+  if (reviewStatus === "pending" && task.projectId) {
+    const recipients = new Set<number>();
+    const [proj] = await db.select().from(projectsTable).where(eq(projectsTable.id, task.projectId));
+    if (proj?.managerId) recipients.add(proj.managerId);
+    if (existing.createdById) recipients.add(existing.createdById);
+    recipients.delete(user.id);
+    if (recipients.size > 0) {
+      await db.insert(notificationsTable).values(
+        Array.from(recipients).map(uid => ({
+          userId: uid,
+          actorUserId: user.id,
+          companyId: user.companyId ?? null,
+          title: "مهمة بحاجة للمراجعة",
+          message: `قدّم ${user.name} المهمة "${task.title}" للمراجعة.`,
+          type: "task_updated" as const,
+        }))
+      );
+    }
+  }
+
   res.json(UpdateTaskResponse.parse(hydrated));
 });
 
 router.delete("/tasks/:id", async (req, res): Promise<void> => {
   const user = await requireUser(req, res);
   if (!user) return;
-  if (!(await requirePermission(req, res, user, "delete_tasks"))) return;
   const params = DeleteTaskParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -343,6 +397,22 @@ router.delete("/tasks/:id", async (req, res): Promise<void> => {
   if (!existing) {
     res.status(404).json({ error: "Task not found" });
     return;
+  }
+  // Authorization rule (requirement #6): managers OR a current assignee
+  // (primary assigneeId or in task_assignees join) may delete a task,
+  // regardless of any "delete_tasks" permission flag.
+  if (user.role !== "manager") {
+    const isPrimary = existing.assigneeId === user.id;
+    let isJoined = false;
+    if (!isPrimary) {
+      const [link] = await db.select().from(taskAssigneesTable)
+        .where(and(eq(taskAssigneesTable.taskId, existing.id), eq(taskAssigneesTable.userId, user.id)));
+      isJoined = !!link;
+    }
+    if (!isPrimary && !isJoined) {
+      res.status(403).json({ error: "Only assignees or managers can delete this task" });
+      return;
+    }
   }
   const projectId = existing.projectId;
   await db.delete(tasksTable).where(eq(tasksTable.id, params.data.id));

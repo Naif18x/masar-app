@@ -28,4 +28,9 @@ export interface UpdateTaskBody {
   attachmentUrl?: string | null;
   /** @nullable */
   reviewStatus?: UpdateTaskBodyReviewStatus;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  progress?: number;
 }

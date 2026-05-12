@@ -849,6 +849,12 @@ components:
         reviewStatus:
           type: ["string", "null"]
           enum: [pending, approved, rejected, null]
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        createdById:
+          type: ["integer", "null"]
         createdAt:
           type: string
           format: date-time
@@ -891,6 +897,10 @@ components:
           format: date-time
         attachmentUrl:
           type: ["string", "null"]
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
       required:
         - title
         - status
@@ -927,6 +937,10 @@ components:
         reviewStatus:
           type: ["string", "null"]
           enum: [pending, approved, rejected, null]
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
 
     Team:
       type: object

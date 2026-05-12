@@ -29,6 +29,13 @@ export interface Task {
   attachmentUrl?: string | null;
   /** @nullable */
   reviewStatus?: TaskReviewStatus;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  progress?: number;
+  /** @nullable */
+  createdById?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }

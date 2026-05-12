@@ -25,4 +25,9 @@ export interface CreateTaskBody {
   dueDate?: Date | null;
   /** @nullable */
   attachmentUrl?: string | null;
+  /**
+   * @minimum 0
+   * @maximum 100
+   */
+  progress?: number;
 }

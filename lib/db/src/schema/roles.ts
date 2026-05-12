@@ -23,6 +23,7 @@ export const ALL_PERMISSIONS = [
   "manage_roles",
   "manage_company",
   "view_analytics",
+  "view_dashboard",
 ] as const;
 
 export type Permission = typeof ALL_PERMISSIONS[number];
