@@ -24,7 +24,7 @@ export function Login() {
     setLoading(true);
     try {
       const u = await login(email, password);
-      navigate(u.companyId ? "/" : "/companies");
+      navigate(!u.companyId ? "/companies" : (u.role === "manager" ? "/" : "/activity"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطأ في تسجيل الدخول");
     } finally {

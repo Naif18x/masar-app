@@ -102,18 +102,22 @@ export function Activity() {
     value: number | string,
     Icon: typeof CheckSquare,
     tone: string,
+    href: string,
+    testId: string,
   ) => (
-    <Card className="border-border">
-      <CardContent className="p-4 flex items-center gap-3">
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${tone}`}>
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-xl font-semibold text-foreground">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <Link href={href}>
+      <Card className="border-border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all" data-testid={testId}>
+        <CardContent className="p-4 flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${tone}`}>
+            <Icon className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="text-xl font-semibold text-foreground">{value}</p>
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
   );
 
   return (
@@ -129,10 +133,28 @@ export function Activity() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {stat(t("activity.stat_my_tasks"), myTasks.length, CheckSquare, "bg-blue-100 text-blue-700")}
-        {stat(t("activity.stat_in_progress"), inProgressCount, CircleDot, "bg-amber-100 text-amber-700")}
-        {stat(t("activity.stat_overdue"), overdue.length, AlertCircle, "bg-red-100 text-red-700")}
-        {stat(t("activity.stat_completed"), completedCount, CheckCircle2, "bg-emerald-100 text-emerald-700")}
+        {stat(t("activity.stat_my_tasks"), myTasks.length, CheckSquare, "bg-blue-100 text-blue-700", "/tasks", "stat-my-tasks")}
+        {stat(t("activity.stat_in_progress"), inProgressCount, CircleDot, "bg-amber-100 text-amber-700", "/tasks", "stat-in-progress")}
+        {stat(t("activity.stat_overdue"), overdue.length, AlertCircle, "bg-red-100 text-red-700", "/tasks", "stat-overdue")}
+        {stat(t("activity.stat_completed"), completedCount, CheckCircle2, "bg-emerald-100 text-emerald-700", "/tasks", "stat-completed")}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Link href="/tasks">
+          <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-tasks">
+            <CheckSquare className="h-4 w-4" /> {t("activity.tab_tasks")}
+          </Button>
+        </Link>
+        <Link href="/projects">
+          <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-projects">
+            <FolderKanban className="h-4 w-4" /> {t("activity.tab_projects")}
+          </Button>
+        </Link>
+        <Link href="/notifications">
+          <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-feed">
+            <Bell className="h-4 w-4" /> {t("activity.tab_feed")}
+          </Button>
+        </Link>
       </div>
 
       <Tabs defaultValue="tasks" className="w-full">

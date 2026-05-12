@@ -59,7 +59,7 @@ export function Register() {
     setLoading(true);
     try {
       const u = await register(name, username, email, password, accountType, companyName.trim() || undefined);
-      navigate(u.companyId ? "/" : "/companies");
+      navigate(!u.companyId ? "/companies" : (u.role === "manager" ? "/" : "/activity"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطأ في إنشاء الحساب");
     } finally {
