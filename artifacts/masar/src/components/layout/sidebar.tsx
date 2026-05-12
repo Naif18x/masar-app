@@ -14,7 +14,8 @@ import {
   Search,
   LogOut,
   Globe,
-  ClipboardCheck
+  ClipboardCheck,
+  Sparkles
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ export function Sidebar() {
   // Grouped sections — rendered with thin dividers between them.
   const navGroups: NavItem[][] = [
     canViewDashboard ? [{ href: "/", label: t("nav.dashboard"), icon: LayoutDashboard }] : [],
+    !isManager ? [{ href: "/activity", label: t("nav.activity"), icon: Sparkles }] : [],
     [
       { href: "/companies", label: t("nav.companies"), icon: Building2 },
       { href: "/projects", label: t("nav.projects"), icon: FolderKanban },

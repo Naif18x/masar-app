@@ -17,6 +17,7 @@ import { Profile } from "@/pages/profile";
 import { Invitations } from "@/pages/invitations";
 import { Companies } from "@/pages/companies";
 import { ReviewQueue } from "@/pages/review-queue";
+import { Activity } from "@/pages/activity";
 import { ChatWidget } from "@/components/assistant/chat-widget";
 import { Login } from "@/pages/login";
 import { Register } from "@/pages/register";
@@ -58,6 +59,7 @@ function ProtectedRoutes() {
         <Route path="/invitations" component={Invitations} />
         <Route path="/companies" component={Companies} />
         <Route path="/review-queue" component={ReviewQueue} />
+        <Route path="/activity" component={Activity} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>
