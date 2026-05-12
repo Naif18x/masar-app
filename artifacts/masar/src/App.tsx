@@ -27,6 +27,26 @@ import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient();
 
+function HomeRouter() {
+  const { user } = useAuth();
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    if (user && user.role !== "manager") navigate("/activity", { replace: true });
+  }, [user, navigate]);
+  if (!user || user.role !== "manager") return null;
+  return <Dashboard />;
+}
+
+function ActivityGuard() {
+  const { user } = useAuth();
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    if (user && user.role === "manager") navigate("/", { replace: true });
+  }, [user, navigate]);
+  if (user && user.role === "manager") return null;
+  return <Activity />;
+}
+
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
   const [, navigate] = useLocation();
@@ -48,7 +68,7 @@ function ProtectedRoutes() {
   return (
     <AppShell>
       <Switch>
-        <Route path="/" component={Dashboard} />
+        <Route path="/" component={HomeRouter} />
         <Route path="/projects" component={Projects} />
         <Route path="/projects/:id" component={ProjectDetail} />
         <Route path="/tasks" component={Tasks} />
@@ -59,7 +79,7 @@ function ProtectedRoutes() {
         <Route path="/invitations" component={Invitations} />
         <Route path="/companies" component={Companies} />
         <Route path="/review-queue" component={ReviewQueue} />
-        <Route path="/activity" component={Activity} />
+        <Route path="/activity" component={ActivityGuard} />
         <Route component={NotFound} />
       </Switch>
     </AppShell>
