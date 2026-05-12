@@ -1,6 +1,17 @@
 import { Router, Request, Response } from "express";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import OpenAI from "openai";
 import { db } from "@workspace/db";
+
+// Gemini exposes an OpenAI-compatible endpoint, so we reuse the OpenAI SDK
+// and just swap the baseURL + apiKey. This keeps the existing tool-calling
+// code unchanged and works both on Replit and from a downloaded local copy
+// (set GEMINI_API_KEY in your .env).
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? "";
+const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+const openai = new OpenAI({
+  apiKey: GEMINI_API_KEY || "missing-key",
+  baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+});
 import { projectsTable as projects, tasksTable as tasks, usersTable as users, teamsTable as teams, companiesTable, invitationsTable, rolesTable, ALL_PERMISSIONS } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 
@@ -479,6 +490,15 @@ assistantRouter.post("/", async (req: Request, res: Response) => {
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
 
+  if (!GEMINI_API_KEY) {
+    const errMsg = (lang ?? "ar") !== "en"
+      ? "مفتاح Gemini غير مُعدّ. أضف GEMINI_API_KEY إلى المتغيرات البيئية."
+      : "Gemini API key is not configured. Set GEMINI_API_KEY in your environment.";
+    res.write(`data: ${JSON.stringify({ error: errMsg })}\n\n`);
+    res.end();
+    return;
+  }
+
   const companyContext = companyId
     ? (isAr ? `المستخدم الحالي "${userName}" ينتمي إلى الشركة ذات المعرف ${companyId}.` : `Current user "${userName}" belongs to company ID ${companyId}.`)
     : (isAr ? `المستخدم الحالي "${userName}" لا ينتمي لأي شركة بعد.` : `Current user "${userName}" is not in a company yet.`);
@@ -540,7 +560,7 @@ Be concise and direct.`;
 
     while (continueLoop) {
       const response = await openai.chat.completions.create({
-        model: "gpt-4.1",
+        model: GEMINI_MODEL,
         max_completion_tokens: 4096,
         messages: [...chatMessages, ...toolResultMessages],
         tools,
