@@ -54,7 +54,7 @@ export function Sidebar() {
     canViewDashboard ? [{ href: "/", label: t("nav.dashboard"), icon: LayoutDashboard }] : [],
     !isManager ? [{ href: "/activity", label: t("nav.activity"), icon: Sparkles }] : [],
     [
-      { href: "/companies", label: t("nav.companies"), icon: Building2 },
+      ...(isManager ? [{ href: "/companies", label: t("nav.companies"), icon: Building2 }] : []),
       { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
     ],
     [

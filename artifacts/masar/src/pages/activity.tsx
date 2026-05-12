@@ -159,9 +159,9 @@ export function Activity() {
 
       <Tabs defaultValue="tasks" className="w-full">
         <TabsList className="grid w-full grid-cols-3 max-w-md">
-          <TabsTrigger value="tasks" data-testid="tab-tasks">{t("activity.tab_tasks")}</TabsTrigger>
-          <TabsTrigger value="projects" data-testid="tab-projects">{t("activity.tab_projects")}</TabsTrigger>
-          <TabsTrigger value="feed" data-testid="tab-feed">{t("activity.tab_feed")}</TabsTrigger>
+          <TabsTrigger value="tasks" data-testid="tab-tasks" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm font-medium">{t("activity.tab_tasks")}</TabsTrigger>
+          <TabsTrigger value="projects" data-testid="tab-projects" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm font-medium">{t("activity.tab_projects")}</TabsTrigger>
+          <TabsTrigger value="feed" data-testid="tab-feed" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm font-medium">{t("activity.tab_feed")}</TabsTrigger>
         </TabsList>
 
         {/* TASKS TAB */}
