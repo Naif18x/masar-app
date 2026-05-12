@@ -251,29 +251,50 @@ async function executeTool(
   try {
     if (name === "create_project") {
       if (!hasPerm("create_projects")) return denied();
+      if (!context.companyId) {
+        return fail(
+          "يجب أن تكون عضواً في شركة قبل إنشاء مشروع.",
+          "You must belong to a company before creating a project."
+        );
+      }
       const [project] = await db.insert(projects).values({
         name: args.name as string,
         description: (args.description as string) ?? null,
         status: (args.status as "active") ?? "active",
         priority: (args.priority as "medium") ?? "medium",
         progress: (args.progress as number) ?? 0,
+        companyId: context.companyId,
+        managerId: context.userId,
       }).returning();
       return ok(`تم إنشاء المشروع "${project.name}" بنجاح.`, `Project "${project.name}" created successfully.`);
     }
 
     if (name === "create_task") {
       if (!hasPerm("create_tasks")) return denied();
+      if (!context.companyId) {
+        return fail(
+          "يجب أن تكون عضواً في شركة قبل إنشاء مهمة.",
+          "You must belong to a company before creating a task."
+        );
+      }
+      const companyProjects = await db.select().from(projects).where(eq(projects.companyId, context.companyId));
       let projectId: number | null = null;
-      let assigneeId: number | null = null;
       if (args.projectName) {
-        const allProjects = await db.select().from(projects);
-        const found = allProjects.find(p => p.name.toLowerCase().includes((args.projectName as string).toLowerCase()) || (args.projectName as string).toLowerCase().includes(p.name.split(" ")[0].toLowerCase()));
+        const q = (args.projectName as string).toLowerCase();
+        const found = companyProjects.find(p => p.name.toLowerCase().includes(q) || q.includes(p.name.split(" ")[0].toLowerCase()));
         projectId = found?.id ?? null;
       }
+      if (!projectId) {
+        return fail(
+          `لكي تظهر المهمة في النظام يجب ربطها بمشروع موجود في شركتك. اذكر اسم المشروع.${companyProjects.length ? ` المشاريع المتاحة: ${companyProjects.map(p => p.name).join(", ")}` : " لا توجد مشاريع بعد — أنشئ مشروعاً أولاً."}`,
+          `Tasks must be linked to a project in your company to be visible. Please specify a project name.${companyProjects.length ? ` Available projects: ${companyProjects.map(p => p.name).join(", ")}` : " No projects exist yet — create one first."}`
+        );
+      }
+      let assigneeId: number | null = null;
       if (args.assigneeName) {
-        const allUsers = await db.select().from(users);
+        const companyUsers = await db.select().from(users).where(eq(users.companyId, context.companyId));
         const q = (args.assigneeName as string).toLowerCase();
-        const found = allUsers.find(u => u.name.toLowerCase().includes(q) || (u.username ?? "").toLowerCase().includes(q));
+        const found = companyUsers.find(u => u.name.toLowerCase().includes(q) || (u.username ?? "").toLowerCase().includes(q));
         assigneeId = found?.id ?? null;
       }
       const [task] = await db.insert(tasks).values({
@@ -283,10 +304,11 @@ async function executeTool(
         priority: (args.priority as "medium") ?? "medium",
         projectId,
         assigneeId,
+        createdById: context.userId,
       }).returning();
       return ok(
-        `تم إنشاء المهمة "${task.title}".${assigneeId ? " تم التكليف." : ""}${projectId ? " أُسندت للمشروع." : ""}`,
-        `Task "${task.title}" created.${assigneeId ? " Assigned." : ""}${projectId ? " Linked to project." : ""}`
+        `تم إنشاء المهمة "${task.title}".${assigneeId ? " تم التكليف." : ""} أُسندت للمشروع.`,
+        `Task "${task.title}" created.${assigneeId ? " Assigned." : ""} Linked to project.`
       );
     }
 
@@ -349,9 +371,16 @@ async function executeTool(
 
     if (name === "create_team") {
       if (!hasPerm("manage_teams")) return denied();
+      if (!context.companyId) {
+        return fail(
+          "يجب أن تكون عضواً في شركة قبل إنشاء فريق.",
+          "You must belong to a company before creating a team."
+        );
+      }
       const [team] = await db.insert(teams).values({
         name: args.name as string,
         description: (args.description as string) ?? null,
+        companyId: context.companyId,
       }).returning();
       return ok(`تم إنشاء الفريق "${team.name}" بنجاح.`, `Team "${team.name}" created.`);
     }
