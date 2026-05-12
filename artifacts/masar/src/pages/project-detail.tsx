@@ -51,7 +51,8 @@ export function ProjectDetail() {
   const projectId = parseInt(id, 10);
   const [, setLocation] = useLocation();
   const { t, lang } = useLanguage();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const canCreateTasks = hasPermission("create_tasks");
   const isManager = user?.role === "manager";
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -348,10 +349,12 @@ export function ProjectDetail() {
               <CheckSquare className="h-5 w-5 text-primary" />
               {t("projects.tasks_title")}
             </CardTitle>
-            <Button size="sm" onClick={() => setAddTaskOpen(true)} data-testid="button-add-task">
-              <Plus className="h-4 w-4 me-1" />
-              {t("projects.add_task")}
-            </Button>
+            {canCreateTasks && (
+              <Button size="sm" onClick={() => setAddTaskOpen(true)} data-testid="button-add-task">
+                <Plus className="h-4 w-4 me-1" />
+                {t("projects.add_task")}
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
