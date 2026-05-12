@@ -76,9 +76,6 @@ export function ProjectDetail() {
   };
   useEffect(() => { loadMembers(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [projectId]);
 
-  const isProjectOwner = !!project && project.managerId === user?.id;
-  const canManageMembers = isManager || isProjectOwner;
-
   const handleAddMember = async () => {
     if (!memberToAdd) return;
     try {
@@ -131,6 +128,8 @@ export function ProjectDetail() {
   const { data: project, isLoading: projectLoading } = useGetProject(projectId, {
     query: { enabled: !!projectId, queryKey: getGetProjectQueryKey(projectId) },
   });
+  const isProjectOwner = !!project && project.managerId === user?.id;
+  const canManageMembers = isManager || isProjectOwner;
   const { data: tasks, isLoading: tasksLoading } = useListProjectTasks(projectId, {
     query: { enabled: !!projectId, queryKey: getListProjectTasksQueryKey(projectId) },
   });
