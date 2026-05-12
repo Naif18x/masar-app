@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { apiFetch } from "@/contexts/auth-context";
 import { useListProjects, useCreateProject, useDeleteProject, getListProjectsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -46,8 +47,15 @@ type CreateProjectForm = z.infer<typeof createProjectSchema>;
 
 export function Projects() {
   const { t } = useLanguage();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
+  const isManager = user?.role === "manager";
   const canCreateProjects = hasPermission("create_projects");
+  const [myProjectIds, setMyProjectIds] = useState<number[]>([]);
+  useEffect(() => {
+    apiFetch("/api/projects/my-memberships")
+      .then(d => setMyProjectIds(d as number[]))
+      .catch(() => setMyProjectIds([]));
+  }, []);
   const [open, setOpen] = useState(false);
   const { data: projects, isLoading } = useListProjects();
   const createProject = useCreateProject();
@@ -120,18 +128,28 @@ export function Projects() {
         </div>
       ) : projects && projects.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {projects.map((project) => (
-            <Card key={project.id} className="border-border hover:shadow-md transition-shadow" data-testid={`card-project-${project.id}`}>
+          {projects.map((project) => {
+            const isOwner = project.managerId === user?.id;
+            const hasAccess = isManager || isOwner || myProjectIds.includes(project.id);
+            return (
+            <Card
+              key={project.id}
+              className={`border-border transition-shadow ${hasAccess ? "hover:shadow-md" : "opacity-50 grayscale pointer-events-none"}`}
+              data-testid={`card-project-${project.id}`}
+              title={hasAccess ? undefined : t("projects.locked_member")}
+            >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <CardTitle className="text-base font-semibold text-foreground leading-tight">{project.name}</CardTitle>
                   <div className="flex gap-1 flex-shrink-0">
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setLocation(`/projects/${project.id}`)} data-testid={`button-view-project-${project.id}`}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setLocation(`/projects/${project.id}`)} disabled={!hasAccess} data-testid={`button-view-project-${project.id}`}>
                       <Eye className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(project.id)} data-testid={`button-delete-project-${project.id}`}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {(isManager || isOwner) && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(project.id)} data-testid={`button-delete-project-${project.id}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
                 <div className="flex gap-2 flex-wrap">
@@ -151,9 +169,13 @@ export function Projects() {
                 {project.endDate && (
                   <p className="text-xs text-muted-foreground">{t("projects.end_date")}: {format(new Date(project.endDate), "dd/MM/yyyy")}</p>
                 )}
+                {!hasAccess && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">{t("projects.locked_member")}</p>
+                )}
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="text-center py-20 text-muted-foreground">

@@ -96,8 +96,8 @@ export function Profile() {
   const [passwordSuccess, setPasswordSuccess] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
-  const defaultAvatar = `https://i.pravatar.cc/150?u=${user?.email ?? "user"}`;
-  const displayAvatar = avatarPreview || defaultAvatar;
+  const displayAvatar = avatarPreview;
+  const initial = (user?.name ?? "?").charAt(0).toUpperCase();
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -184,11 +184,17 @@ export function Profile() {
             {/* Avatar Section */}
             <div className="flex items-center gap-5">
               <div className="relative group">
-                <img
-                  src={displayAvatar}
-                  alt={user?.name ?? ""}
-                  className="w-20 h-20 rounded-full object-cover border-2 border-border"
-                />
+                {displayAvatar ? (
+                  <img
+                    src={displayAvatar}
+                    alt={user?.name ?? ""}
+                    className="w-20 h-20 rounded-full object-cover border-2 border-border"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-full border-2 border-border bg-muted flex items-center justify-center text-2xl font-semibold text-muted-foreground select-none">
+                    {initial}
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}

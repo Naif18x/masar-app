@@ -18,6 +18,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Plus, CheckSquare, Trash2, Send, Link, CheckCircle2, Circle, Upload, Paperclip, X, Loader2 } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
 import { apiFetch } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -357,6 +358,26 @@ export function Tasks() {
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm font-semibold ${isCompleted ? "line-through text-muted-foreground" : "text-foreground"}`}>{task.title}</p>
                       {task.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{task.description}</p>}
+                      {!isCompleted && canToggle && (
+                        <div className="mt-2 flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground w-16 flex-shrink-0">{t("tasks.progress_label")}</span>
+                          <Slider
+                            min={0} max={100} step={5}
+                            defaultValue={[task.progress ?? 0]}
+                            onValueCommit={(v) => {
+                              const p = Math.max(0, Math.min(100, v[0] ?? 0));
+                              if (p === (task.progress ?? 0)) return;
+                              updateTask.mutate(
+                                { id: task.id, data: { progress: p } },
+                                { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() }) },
+                              );
+                            }}
+                            className="flex-1 max-w-[180px]"
+                            data-testid={`slider-progress-${task.id}`}
+                          />
+                          <span className="text-xs font-medium w-10 text-end">{task.progress ?? 0}%</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-3 mt-2 flex-wrap">
                         {project && <span className="text-xs text-muted-foreground">{t("tasks.project_label")}: {project.name}</span>}
                         {team && <span className="text-xs text-muted-foreground">{t("tasks.team_label") || (t("teams.title") + ":")} {team.name}</span>}

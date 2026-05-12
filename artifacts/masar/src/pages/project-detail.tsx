@@ -26,7 +26,8 @@ import { useEffect } from "react";
 import { format } from "date-fns";
 import { useLanguage } from "@/contexts/language-context";
 import { useAuth } from "@/contexts/auth-context";
-import { useListUsers } from "@workspace/api-client-react";
+import { useListUsers, useListTeams } from "@workspace/api-client-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 
 const taskStatusColors: Record<string, string> = {
@@ -67,6 +68,8 @@ export function ProjectDetail() {
   const [members, setMembers] = useState<Member[]>([]);
   const [memberDialogOpen, setMemberDialogOpen] = useState(false);
   const [memberToAdd, setMemberToAdd] = useState<string>("");
+  const [teamToAdd, setTeamToAdd] = useState<string>("");
+  const [addTab, setAddTab] = useState<"user" | "team">("user");
 
   const loadMembers = () => {
     if (!projectId) return;
@@ -86,6 +89,20 @@ export function ProjectDetail() {
       setMemberToAdd("");
       loadMembers();
       toast({ title: t("common.saved") || "Saved" });
+    } catch {
+      toast({ title: t("common.error") || "Error", variant: "destructive" });
+    }
+  };
+  const handleAddTeam = async () => {
+    if (!teamToAdd) return;
+    try {
+      await apiFetch(`/api/projects/${projectId}/members/team`, {
+        method: "POST",
+        body: JSON.stringify({ teamId: parseInt(teamToAdd, 10) }),
+      });
+      setTeamToAdd("");
+      loadMembers();
+      toast({ title: t("projects.team_added") || "Team added" });
     } catch {
       toast({ title: t("common.error") || "Error", variant: "destructive" });
     }
@@ -134,6 +151,7 @@ export function ProjectDetail() {
     query: { enabled: !!projectId, queryKey: getListProjectTasksQueryKey(projectId) },
   });
   const { data: users } = useListUsers();
+  const { data: teams } = useListTeams();
   const createTask = useCreateTask();
   const updateProject = useUpdateProject();
   const updateTask = useUpdateTask();
@@ -488,21 +506,44 @@ export function ProjectDetail() {
       <Dialog open={memberDialogOpen} onOpenChange={setMemberDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("teams.add_member") || "Add Member"}</DialogTitle>
+            <DialogTitle>{t("projects.add_member_title")}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <Select value={memberToAdd} onValueChange={setMemberToAdd}>
-              <SelectTrigger><SelectValue placeholder={t("tasks.select_member") || "Select user"} /></SelectTrigger>
-              <SelectContent>
-                {users
-                  ?.filter(u => !members.some(m => m.id === u.id))
-                  .map(u => <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          <Tabs value={addTab} onValueChange={(v) => setAddTab(v as "user" | "team")} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="user" data-testid="tab-add-user">{t("projects.add_tab_user")}</TabsTrigger>
+              <TabsTrigger value="team" data-testid="tab-add-team">{t("projects.add_tab_team")}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="user" className="space-y-3 py-2">
+              <Select value={memberToAdd} onValueChange={setMemberToAdd}>
+                <SelectTrigger><SelectValue placeholder={t("tasks.select_member") || "Select user"} /></SelectTrigger>
+                <SelectContent>
+                  {users
+                    ?.filter(u => !members.some(m => m.id === u.id))
+                    .map(u => <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </TabsContent>
+            <TabsContent value="team" className="space-y-3 py-2">
+              <p className="text-xs text-muted-foreground">{t("projects.add_team_hint")}</p>
+              <Select value={teamToAdd} onValueChange={setTeamToAdd}>
+                <SelectTrigger><SelectValue placeholder={t("teams.select_team")} /></SelectTrigger>
+                <SelectContent>
+                  {teams?.map(tm => <SelectItem key={tm.id} value={String(tm.id)}>{tm.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </TabsContent>
+          </Tabs>
           <DialogFooter>
             <Button variant="outline" onClick={() => setMemberDialogOpen(false)}>{t("common.cancel")}</Button>
-            <Button onClick={async () => { await handleAddMember(); setMemberDialogOpen(false); }} disabled={!memberToAdd} data-testid="button-confirm-add-member">
+            <Button
+              onClick={async () => {
+                if (addTab === "user") { await handleAddMember(); }
+                else { await handleAddTeam(); }
+                setMemberDialogOpen(false);
+              }}
+              disabled={addTab === "user" ? !memberToAdd : !teamToAdd}
+              data-testid="button-confirm-add-member"
+            >
               {t("common.save")}
             </Button>
           </DialogFooter>

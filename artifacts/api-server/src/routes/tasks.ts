@@ -20,6 +20,57 @@ import {
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
+// Per-user throttle for overdue-reminder dispatch (5 minutes).
+const lastOverdueRunByUser = new Map<number, number>();
+const OVERDUE_THROTTLE_MS = 5 * 60 * 1000;
+
+async function scheduleOverdueReminders(
+  req: import("express").Request,
+  userId: number,
+  companyId: number | null,
+  hydrated: Array<{ id: number; status: string; dueDate: Date | string | null; title: string; assigneeId: number | null; assigneeIds: number[] }>,
+): Promise<void> {
+  const last = lastOverdueRunByUser.get(userId) ?? 0;
+  const now = Date.now();
+  if (now - last < OVERDUE_THROTTLE_MS) return;
+  lastOverdueRunByUser.set(userId, now);
+
+  const nowDate = new Date(now);
+  const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000);
+  const myOverdue = hydrated.filter((t) =>
+    t.status !== "completed"
+    && !!t.dueDate && new Date(t.dueDate) < nowDate
+    && (t.assigneeId === userId || (t.assigneeIds ?? []).includes(userId))
+  );
+  if (myOverdue.length === 0) return;
+
+  const { sql } = await import("drizzle-orm");
+  // Single round-trip: build VALUES of (taskId, title) and only insert rows
+  // where no recent matching notification exists for this user in last 24h.
+  const valuesSql = sql.join(
+    myOverdue.map((t) => {
+      const due = t.dueDate ? new Date(t.dueDate).toISOString().slice(0, 10) : "";
+      const token = `[#task-${t.id}]`;
+      const message = `المهمة "${t.title}" متأخرة عن الموعد ${due}. ${token}`;
+      return sql`(${userId}, ${companyId}, 'task_updated', ${'مهمة متأخرة / Overdue task'}, ${message}, ${token})`;
+    }),
+    sql`, `,
+  );
+  await db.execute(sql`
+    insert into notifications (user_id, company_id, type, title, message, created_at)
+    select v.user_id, v.company_id, v.type, v.title, v.message, now()
+    from (values ${valuesSql}) as v(user_id, company_id, type, title, message, token)
+    where not exists (
+      select 1 from notifications n
+      where n.user_id = v.user_id
+        and n.type = 'task_updated'
+        and n.message like '%' || v.token || '%'
+        and n.created_at > ${oneDayAgo}
+    )
+  `);
+  req.log.debug({ userId, count: myOverdue.length }, "overdue reminders dispatched");
+}
+
 // Claim ACL ownership on a freshly uploaded object the first time it's
 // attached to a task. To prevent ownership-takeover of someone else's
 // existing object, we ONLY claim when:
@@ -142,6 +193,15 @@ router.get("/tasks", async (req, res): Promise<void> => {
 
   const tasks = await db.select().from(tasksTable).where(and(...conditions)).orderBy(tasksTable.createdAt);
   const hydrated = await hydrateTasks(tasks);
+
+  // Best-effort late-task reminders. To avoid hammering DB on this hot read
+  // path we throttle per-user (in-memory) to once every 5 minutes, and use a
+  // single set-based "insert ... where not exists" query covering all overdue
+  // tasks for this user in one round-trip. Dedupe within 24h via message LIKE.
+  void scheduleOverdueReminders(req, user.id, user.companyId, hydrated).catch((err) =>
+    req.log.warn({ err }, "overdue reminder dispatch failed"),
+  );
+
   res.json(ListTasksResponse.parse(hydrated));
 });
 

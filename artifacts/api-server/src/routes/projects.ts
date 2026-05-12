@@ -52,6 +52,16 @@ router.post("/projects", async (req, res): Promise<void> => {
   res.status(201).json(GetProjectResponse.parse(project));
 });
 
+router.get("/projects/my-memberships", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  if (!user.companyId) { res.json([]); return; }
+  const rows = await db.select({ projectId: projectMembersTable.projectId })
+    .from(projectMembersTable)
+    .where(eq(projectMembersTable.userId, user.id));
+  res.json(rows.map(r => r.projectId));
+});
+
 router.get("/projects/:id", async (req, res): Promise<void> => {
   const user = await requireUser(req, res);
   if (!user) return;
@@ -167,6 +177,31 @@ router.post("/projects/:id/members", async (req, res): Promise<void> => {
   }
   await db.insert(projectMembersTable).values({ projectId: id, userId }).onConflictDoNothing();
   res.status(201).json({ projectId: id, userId });
+});
+
+router.post("/projects/:id/members/team", async (req, res): Promise<void> => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  const id = parseInt(req.params.id, 10);
+  if (Number.isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+  if (!project || !user.companyId || project.companyId !== user.companyId) {
+    res.status(404).json({ error: "Project not found" }); return;
+  }
+  if (user.role !== "manager" && project.managerId !== user.id) {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
+  const teamId = Number(req.body?.teamId);
+  if (!Number.isFinite(teamId)) { res.status(400).json({ error: "teamId required" }); return; }
+  // Pull users in the same company who belong to this team.
+  const teamUsers = await db.select({ id: usersTable.id })
+    .from(usersTable)
+    .where(and(eq(usersTable.teamId, teamId), eq(usersTable.companyId, user.companyId)));
+  if (teamUsers.length === 0) { res.status(200).json({ added: 0 }); return; }
+  await db.insert(projectMembersTable)
+    .values(teamUsers.map(u => ({ projectId: id, userId: u.id })))
+    .onConflictDoNothing();
+  res.status(201).json({ added: teamUsers.length });
 });
 
 router.delete("/projects/:id/members/:userId", async (req, res): Promise<void> => {
