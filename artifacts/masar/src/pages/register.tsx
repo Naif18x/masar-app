@@ -58,8 +58,8 @@ export function Register() {
     if (accountType === "manager" && !companyName.trim()) { setError(t("auth.company_required")); return; }
     setLoading(true);
     try {
-      await register(name, username, email, password, accountType, companyName.trim() || undefined);
-      navigate("/");
+      const u = await register(name, username, email, password, accountType, companyName.trim() || undefined);
+      navigate(u.companyId ? "/" : "/companies");
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطأ في إنشاء الحساب");
     } finally {

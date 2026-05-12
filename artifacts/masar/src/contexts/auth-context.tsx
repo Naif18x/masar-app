@@ -18,8 +18,8 @@ interface AuthContextValue {
   loading: boolean;
   permissions: string[];
   hasPermission: (p: string) => boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, username: string, email: string, password: string, accountType: "manager" | "member", companyName?: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthUser>;
+  register: (name: string, username: string, email: string, password: string, accountType: "manager" | "member", companyName?: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
   updateProfile: (data: { name?: string; email?: string; avatarUrl?: string; username?: string }) => Promise<void>;
   updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
@@ -64,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ email, password }),
     }) as { user: AuthUser };
     setUser(d.user);
+    return d.user;
   };
 
   const register = async (name: string, username: string, email: string, password: string, accountType: "manager" | "member", companyName?: string) => {
@@ -72,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ name, username, email, password, accountType, companyName }),
     }) as { user: AuthUser };
     setUser(d.user);
+    return d.user;
   };
 
   const logout = async () => {

@@ -23,8 +23,8 @@ export function Login() {
     setError("");
     setLoading(true);
     try {
-      await login(email, password);
-      navigate("/");
+      const u = await login(email, password);
+      navigate(u.companyId ? "/" : "/companies");
     } catch (err) {
       setError(err instanceof Error ? err.message : "خطأ في تسجيل الدخول");
     } finally {
