@@ -51,3 +51,16 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Replit
+.replit
+.replitignore
+replit.md
+replit.nix
+attached_assets/
+.config/
+.agents/
+.upm/
+
+# Private docs
+WINDOWS_SETUP.md
