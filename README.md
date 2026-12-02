@@ -18,8 +18,8 @@
 ## التشغيل محلياً
 
 1. استنسخ المستودع:
-   git clone https://github.com/Naif18x/Integrated-Solution.git
-   cd Integrated-Solution
+   git clone https://github.com/Naif18x/masar-app.git
+   cd masar-app
 
 2. انسخ `.env.example` إلى `.env` واملأ القيم:
    copy .env.example .env
