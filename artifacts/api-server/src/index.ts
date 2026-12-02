@@ -3,10 +3,11 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { bootstrap } from "./bootstrap";
 
-const port = Number(process.env["PORT"] ?? "8080");
+const processEnv = (globalThis as any).process?.env ?? {};
+const port = Number(processEnv["PORT"] ?? "8080");
 
 if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${process.env["PORT"]}"`);
+  throw new Error(`Invalid PORT value: "${processEnv["PORT"]}"`);
 }
 
 app.listen(port, (err) => {
